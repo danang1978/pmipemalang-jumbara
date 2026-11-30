@@ -1205,7 +1205,10 @@ ${rows.map((row, idx) => `
     if (cat === 'TSR' || cat.includes('TSR') || name.startsWith('TSR') || name.includes(' TSR ') || name.includes('TSR-') || name.includes('TENAGA SUKARELA')) {
       return 'TSR';
     }
-    if (cat.includes('PENGURUS') || name.includes('PENGURUS') || cat.includes('PMI KAB') || cat.includes('MARKAS') || cat.includes('PEGAWAI') || name.includes('PMI KAB') || name.includes('MARKAS PMI') || name.includes('PMI KABUPATEN') || name.includes('STAF PMI')) {
+    if (cat.includes('STAF') || name.includes('STAF') || cat.includes('STAFF') || name.includes('STAFF') || cat.includes('PEGAWAI') || name.includes('PEGAWAI') || cat.includes('MARKAS') || name.includes('MARKAS PMI')) {
+      return 'Staf PMI';
+    }
+    if (cat.includes('PENGURUS') || name.includes('PENGURUS') || cat.includes('PMI KAB') || name.includes('PMI KAB') || name.includes('PMI KABUPATEN')) {
       return 'Pengurus PMI';
     }
     if (cat.includes('WIRA') || name.includes('SMA') || name.includes('SMK') || name.includes('MAN ') || name.includes('MA ')) {
@@ -1242,9 +1245,15 @@ ${rows.map((row, idx) => `
     if (pLvl.includes('TSR') || pReg.includes('TSR') || uCat.includes('TSR') || uName.includes('TSR')) {
       return 'TSR';
     }
-    // 4. Pengurus PMI
-    if (pLvl.includes('PENGURUS') || pLvl.includes('PMI KAB') || pLvl.includes('PEGAWAI') || pLvl.includes('KEPALA MARKAS') ||
-        uName.includes('PMI KAB') || uName.includes('MARKAS') || uName.includes('PENGURUS') || uCat.includes('PMI KAB') || uCat.includes('PENGURUS')) {
+    // 4. Staf PMI
+    if (pLvl.includes('STAF') || pLvl.includes('STAFF') || pReg.includes('STAF') || pReg.includes('STAFF') || pSub.includes('STAF') || pSub.includes('STAFF') ||
+        pLvl.includes('PEGAWAI') || pReg.includes('PEGAWAI') || pLvl.includes('KARYAWAN') ||
+        uName.includes('STAF') || uName.includes('STAFF') || uName.includes('PEGAWAI') || uName.includes('MARKAS') || uCat.includes('STAF') || uCat.includes('PEGAWAI') || uCat.includes('MARKAS')) {
+      return 'Staf PMI';
+    }
+    // 5. Pengurus PMI
+    if (pLvl.includes('PENGURUS') || pReg.includes('PENGURUS') || pLvl.includes('PMI KAB') ||
+        uName.includes('PMI KAB') || uName.includes('PENGURUS') || uCat.includes('PMI KAB') || uCat.includes('PENGURUS')) {
       return 'Pengurus PMI';
     }
     // 5. Kontingen PMR Wira

@@ -255,15 +255,32 @@ function getParticipantsGroupStats($pdo) {
                      OR LOWER(COALESCE(u.level_category, '')) LIKE '%tsr%' 
                 THEN 'tsr'
 
+                WHEN LOWER(COALESCE(p.level, '')) LIKE '%staf%' 
+                     OR LOWER(COALESCE(p.level, '')) LIKE '%staff%' 
+                     OR LOWER(COALESCE(p.level, '')) LIKE '%pegawai%' 
+                     OR LOWER(COALESCE(p.level, '')) LIKE '%karyawan%' 
+                     OR LOWER(COALESCE(p.registration_type, '')) LIKE '%staf%' 
+                     OR LOWER(COALESCE(p.registration_type, '')) LIKE '%staff%' 
+                     OR LOWER(COALESCE(p.registration_type, '')) LIKE '%pegawai%' 
+                     OR LOWER(COALESCE(p.sub_categories, '')) LIKE '%staf%' 
+                     OR LOWER(COALESCE(p.sub_categories, '')) LIKE '%staff%' 
+                     OR LOWER(COALESCE(u.name, '')) LIKE '%staf%' 
+                     OR LOWER(COALESCE(u.name, '')) LIKE '%staff%' 
+                     OR LOWER(COALESCE(u.name, '')) LIKE '%pegawai%' 
+                     OR LOWER(COALESCE(u.name, '')) LIKE '%markas%' 
+                     OR LOWER(COALESCE(u.level_category, '')) LIKE '%staf%' 
+                     OR LOWER(COALESCE(u.level_category, '')) LIKE '%staff%' 
+                     OR LOWER(COALESCE(u.level_category, '')) LIKE '%pegawai%' 
+                     OR LOWER(COALESCE(u.level_category, '')) LIKE '%markas%' 
+                THEN 'staf'
+
                 WHEN LOWER(COALESCE(p.level, '')) LIKE '%pengurus%' 
                      OR LOWER(COALESCE(p.level, '')) LIKE '%pmi kab%' 
-                     OR LOWER(COALESCE(p.level, '')) LIKE '%pegawai%' 
-                     OR LOWER(COALESCE(p.level, '')) LIKE '%kepala markas%' 
-                     OR LOWER(COALESCE(u.name, '')) LIKE '%pmi kab%' 
-                     OR LOWER(COALESCE(u.name, '')) LIKE '%markas%' 
+                     OR LOWER(COALESCE(p.registration_type, '')) LIKE '%pengurus%' 
                      OR LOWER(COALESCE(u.name, '')) LIKE '%pengurus%' 
-                     OR LOWER(COALESCE(u.level_category, '')) LIKE '%pmi kab%' 
                      OR LOWER(COALESCE(u.level_category, '')) LIKE '%pengurus%' 
+                     OR LOWER(COALESCE(u.name, '')) LIKE '%pmi kab%' 
+                     OR LOWER(COALESCE(u.level_category, '')) LIKE '%pmi kab%' 
                 THEN 'pengurus'
 
                 -- 2. Kontingen PMR (Prioritaskan level peserta langsung, lalu level unit, lalu nama sekolah)
@@ -312,6 +329,7 @@ function getParticipantsGroupStats($pdo) {
     $tsr = (int)($rows['tsr'] ?? 0);
     $forpis = (int)($rows['forpis'] ?? 0);
     $pengurus = (int)($rows['pengurus'] ?? 0);
+    $staf = (int)($rows['staf'] ?? 0);
     $pmrMula = (int)($rows['pmr_mula'] ?? 0);
     $total = array_sum($rows);
 
@@ -323,6 +341,7 @@ function getParticipantsGroupStats($pdo) {
         'tsr' => $tsr,
         'forpis' => $forpis,
         'pengurus' => $pengurus,
+        'staf' => $staf,
         'pmr_mula' => $pmrMula,
         'groups' => [
             ['key' => 'pmr_wira', 'name' => 'Kontingen PMR Wira', 'count' => $pmrWira, 'icon' => 'fa-graduation-cap', 'color' => '#dc2626', 'badge_bg' => '#fef2f2', 'border' => '#fecaca'],
@@ -331,6 +350,7 @@ function getParticipantsGroupStats($pdo) {
             ['key' => 'tsr', 'name' => 'TSR', 'count' => $tsr, 'icon' => 'fa-heart-pulse', 'color' => '#ea580c', 'badge_bg' => '#fff7ed', 'border' => '#fed7aa'],
             ['key' => 'forpis', 'name' => 'Forpis', 'count' => $forpis, 'icon' => 'fa-people-group', 'color' => '#7c3aed', 'badge_bg' => '#faf5ff', 'border' => '#e9d5ff'],
             ['key' => 'pengurus', 'name' => 'Pengurus PMI', 'count' => $pengurus, 'icon' => 'fa-user-tie', 'color' => '#059669', 'badge_bg' => '#f0fdf4', 'border' => '#bbf7d0'],
+            ['key' => 'staf', 'name' => 'Staf PMI', 'count' => $staf, 'icon' => 'fa-id-badge', 'color' => '#0d9488', 'badge_bg' => '#f0fdfa', 'border' => '#99f6e4'],
             ['key' => 'pmr_mula', 'name' => 'Kontingen PMR Mula', 'count' => $pmrMula, 'icon' => 'fa-child', 'color' => '#16a34a', 'badge_bg' => '#f0fdf4', 'border' => '#bbf7d0']
         ]
     ];

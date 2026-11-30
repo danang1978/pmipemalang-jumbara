@@ -944,6 +944,16 @@ const App = {
                 </div>
               </div>
 
+              <div class="peserta-group-pill" style="background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 10px; padding: 0.65rem 0.85rem; display: flex; align-items: center; gap: 0.65rem;">
+                <div style="width: 34px; height: 34px; border-radius: 8px; background: #0d9488; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; flex-shrink: 0;">
+                  <i class="fa-solid fa-id-badge"></i>
+                </div>
+                <div>
+                  <div style="font-size: 0.72rem; color: #115e59; font-weight: 700;">Staf PMI</div>
+                  <div style="font-size: 1.2rem; font-weight: 800; color: #0d9488; line-height: 1.2;" id="statGroup_staf">-</div>
+                </div>
+              </div>
+
               <div class="peserta-group-pill" id="statGroup_mula_wrap" style="display: none; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 0.65rem 0.85rem; align-items: center; gap: 0.65rem;">
                 <div style="width: 34px; height: 34px; border-radius: 8px; background: #16a34a; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; flex-shrink: 0;">
                   <i class="fa-solid fa-child"></i>
@@ -1424,6 +1434,7 @@ const App = {
     const tsr = findCount('tsr');
     const forpis = findCount('forpis');
     const pengurus = findCount('pengurus');
+    const staf = findCount('staf');
     const mula = findCount('pmr_mula');
 
     const wiraEl = document.getElementById('statGroup_wira');
@@ -1432,6 +1443,7 @@ const App = {
     const tsrEl = document.getElementById('statGroup_tsr');
     const forpisEl = document.getElementById('statGroup_forpis');
     const pengurusEl = document.getElementById('statGroup_pengurus');
+    const stafEl = document.getElementById('statGroup_staf');
     const mulaEl = document.getElementById('statGroup_mula');
     const mulaWrap = document.getElementById('statGroup_mula_wrap');
 
@@ -1441,6 +1453,7 @@ const App = {
     if (tsrEl) tsrEl.textContent = Number(tsr).toLocaleString('id-ID');
     if (forpisEl) forpisEl.textContent = Number(forpis).toLocaleString('id-ID');
     if (pengurusEl) pengurusEl.textContent = Number(pengurus).toLocaleString('id-ID');
+    if (stafEl) stafEl.textContent = Number(staf).toLocaleString('id-ID');
     if (mulaEl) mulaEl.textContent = Number(mula).toLocaleString('id-ID');
     if (mulaWrap) {
       mulaWrap.style.display = mula > 0 ? 'flex' : 'none';
@@ -2348,6 +2361,7 @@ const App = {
     const tsrUnits = units.filter(u => Utils.getUnitCategory(u) === 'TSR');
     const forpisUnits = units.filter(u => Utils.getUnitCategory(u) === 'Forpis');
     const pengurusUnits = units.filter(u => Utils.getUnitCategory(u) === 'Pengurus PMI' || Utils.getUnitCategory(u) === 'PMI Kab');
+    const stafUnits = units.filter(u => Utils.getUnitCategory(u) === 'Staf PMI');
     const relawanUnits = units.filter(u => !Utils.isPmrUnit(u));
 
     // Filter based on active category tab
@@ -2360,6 +2374,7 @@ const App = {
     else if (activeCategory === 'TSR') filtered = tsrUnits;
     else if (activeCategory === 'Forpis') filtered = forpisUnits;
     else if (activeCategory === 'Pengurus') filtered = pengurusUnits;
+    else if (activeCategory === 'Staf') filtered = stafUnits;
     else if (activeCategory === 'RELAWAN') filtered = relawanUnits;
 
     // Filter based on search term
@@ -2422,11 +2437,19 @@ const App = {
     } else if (activeCategory === 'Pengurus') {
       categoryTitle = 'Pengurus PMI Kabupaten';
       categoryIcon = 'fa-user-tie';
-      categoryDesc = 'Daftar Pengurus, Pegawai, dan Pimpinan Markas PMI Kabupaten';
+      categoryDesc = 'Daftar Pengurus PMI Kabupaten Pemalang';
       col2Title = 'Nama Unit / Bidang';
       col3Title = 'Kategori Unsur';
       col4Title = 'Pimpinan / Jabatan';
       col6Title = 'Alamat Kantor';
+    } else if (activeCategory === 'Staf') {
+      categoryTitle = 'Staf PMI Kabupaten';
+      categoryIcon = 'fa-id-badge';
+      categoryDesc = 'Daftar Staf, Pegawai, dan Tenaga Markas PMI Kabupaten';
+      col2Title = 'Nama Unit / Bidang Markas';
+      col3Title = 'Kategori Unsur';
+      col4Title = 'Penanggung Jawab';
+      col6Title = 'Alamat Markas / Kantor';
     } else if (activeCategory === 'RELAWAN') {
       categoryTitle = 'Fasilitator & Relawan PMI';
       categoryIcon = 'fa-hand-holding-medical';
@@ -2502,7 +2525,15 @@ const App = {
               <span style="background: ${activeCategory === 'Pengurus' ? 'rgba(255,255,255,0.3)' : '#f1f5f9'}; color: ${activeCategory === 'Pengurus' ? '#ffffff' : '#475569'}; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.75rem;">${pengurusUnits.length}</span>
             </button>` : ''}
 
-            ${(!forpisUnits.length && !ksrUnits.length && !tsrUnits.length && !pengurusUnits.length && relawanUnits.length) ? `
+            ${stafUnits.length ? `
+            <button type="button" 
+              onclick="App.filterPublicUnits('Staf')" 
+              style="cursor: pointer; padding: 0.5rem 0.95rem; border-radius: 999px; border: 1px solid ${activeCategory === 'Staf' ? '#0d9488' : '#cbd5e1'}; background: ${activeCategory === 'Staf' ? '#0d9488' : '#ffffff'}; color: ${activeCategory === 'Staf' ? '#ffffff' : '#334155'}; font-size: 0.85rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.45rem; transition: all 0.2s; box-shadow: ${activeCategory === 'Staf' ? '0 3px 10px rgba(13,148,136,0.25)' : 'none'};">
+              <i class="fa-solid fa-id-badge"></i> Staf PMI
+              <span style="background: ${activeCategory === 'Staf' ? 'rgba(255,255,255,0.3)' : '#f1f5f9'}; color: ${activeCategory === 'Staf' ? '#ffffff' : '#475569'}; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.75rem;">${stafUnits.length}</span>
+            </button>` : ''}
+
+            ${(!forpisUnits.length && !ksrUnits.length && !tsrUnits.length && !pengurusUnits.length && !stafUnits.length && relawanUnits.length) ? `
               <button type="button" 
                 onclick="App.filterPublicUnits('RELAWAN')" 
                 style="cursor: pointer; padding: 0.5rem 0.95rem; border-radius: 999px; border: 1px solid ${activeCategory === 'RELAWAN' ? '#475569' : '#cbd5e1'}; background: ${activeCategory === 'RELAWAN' ? '#475569' : '#ffffff'}; color: ${activeCategory === 'RELAWAN' ? '#ffffff' : '#334155'}; font-size: 0.85rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.45rem; transition: all 0.2s; box-shadow: ${activeCategory === 'RELAWAN' ? '0 3px 10px rgba(71,85,105,0.25)' : 'none'};">
@@ -2546,6 +2577,9 @@ const App = {
       if (uCat === 'Forpis') {
         return `<span class="level-badge" style="background: #faf5ff; color: #581c87; border: 1px solid #e9d5ff;"><i class="fa-solid fa-people-group"></i> Forpis</span>`;
       }
+      if (uCat === 'Staf PMI') {
+        return `<span class="level-badge" style="background: #f0fdfa; color: #115e59; border: 1px solid #99f6e4;"><i class="fa-solid fa-id-badge"></i> Staf PMI</span>`;
+      }
       if (uCat === 'Pengurus PMI' || uCat === 'PMI Kab') {
         return `<span class="level-badge" style="background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0;"><i class="fa-solid fa-user-tie"></i> Pengurus PMI</span>`;
       }
@@ -2558,10 +2592,9 @@ const App = {
       const icon = uCat === 'KSR' ? 'fa-hand-holding-medical' : 
                    uCat === 'TSR' ? 'fa-heart-pulse' : 
                    uCat === 'Forpis' ? 'fa-people-group' : 
+                   uCat === 'Staf PMI' ? 'fa-id-badge' : 
                    (uCat === 'Pengurus PMI' || uCat === 'PMI Kab') ? 'fa-user-tie' : 
                    (uCat.includes('Wira') ? 'fa-graduation-cap' : 'fa-school');
-                   Utils.getUnitCategory(u) === 'TSR' ? 'fa-heart-pulse' : 
-                   Utils.getUnitCategory(u) === 'PMI Kab' ? 'fa-building-flag' : 'fa-school';
 
       return `
         <tr>
@@ -6340,6 +6373,7 @@ const App = {
               <option value="TSR">TSR</option>
               <option value="Forpis">Forpis</option>
               <option value="Pengurus PMI">Pengurus PMI</option>
+              <option value="Staf PMI">Staf PMI</option>
               <option value="PMR Mula">PMR Mula (SD/MI)</option>
               <option value="Peserta">Peserta PMR (Umum)</option>
               <option value="Pendamping">Pendamping / Pembina</option>
@@ -7194,6 +7228,7 @@ const App = {
               <option value="TSR">TSR</option>
               <option value="Forpis">Forpis</option>
               <option value="Pengurus PMI">Pengurus PMI</option>
+              <option value="Staf PMI">Staf PMI</option>
               <option value="PMR Mula">PMR Mula (SD/MI)</option>
               <option value="Peserta">Peserta PMR (Umum)</option>
               <option value="Pendamping">Pendamping / Pembina</option>
