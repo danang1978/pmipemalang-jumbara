@@ -266,24 +266,26 @@ function getParticipantsGroupStats($pdo) {
                      OR LOWER(COALESCE(u.level_category, '')) LIKE '%pengurus%' 
                 THEN 'pengurus'
 
+                -- 2. Kontingen PMR (Prioritaskan level peserta langsung, lalu level unit, lalu nama sekolah)
+                WHEN LOWER(COALESCE(p.level, '')) = 'wira' THEN 'pmr_wira'
+                WHEN LOWER(COALESCE(p.level, '')) = 'madya' THEN 'pmr_madya'
+                WHEN LOWER(COALESCE(p.level, '')) = 'mula' THEN 'pmr_mula'
+
                 WHEN LOWER(COALESCE(u.level_category, '')) LIKE '%wira%' 
-                     OR LOWER(COALESCE(p.level, '')) LIKE '%wira%' 
                      OR LOWER(COALESCE(p.registration_type, '')) LIKE '%wira%' 
                      OR LOWER(COALESCE(u.name, '')) LIKE '%sma%' 
                      OR LOWER(COALESCE(u.name, '')) LIKE '%smk%' 
-                     OR LOWER(COALESCE(u.name, '')) LIKE '%man %' 
-                     OR LOWER(COALESCE(u.name, '')) LIKE '%ma %' 
+                     OR LOWER(COALESCE(u.name, '')) LIKE 'man %' 
+                     OR LOWER(COALESCE(u.name, '')) LIKE '% man %' 
                 THEN 'pmr_wira'
 
                 WHEN LOWER(COALESCE(u.level_category, '')) LIKE '%madya%' 
-                     OR LOWER(COALESCE(p.level, '')) LIKE '%madya%' 
                      OR LOWER(COALESCE(p.registration_type, '')) LIKE '%madya%' 
                      OR LOWER(COALESCE(u.name, '')) LIKE '%smp%' 
                      OR LOWER(COALESCE(u.name, '')) LIKE '%mts%' 
                 THEN 'pmr_madya'
 
                 WHEN LOWER(COALESCE(u.level_category, '')) LIKE '%mula%' 
-                     OR LOWER(COALESCE(p.level, '')) LIKE '%mula%' 
                      OR LOWER(COALESCE(p.registration_type, '')) LIKE '%mula%' 
                      OR LOWER(COALESCE(u.name, '')) LIKE '%sd%' 
                      OR LOWER(COALESCE(u.name, '')) LIKE '%mi %' 
@@ -328,7 +330,8 @@ function getParticipantsGroupStats($pdo) {
             ['key' => 'ksr', 'name' => 'KSR', 'count' => $ksr, 'icon' => 'fa-hand-holding-medical', 'color' => '#e11d48', 'badge_bg' => '#fff1f2', 'border' => '#fecdd3'],
             ['key' => 'tsr', 'name' => 'TSR', 'count' => $tsr, 'icon' => 'fa-heart-pulse', 'color' => '#ea580c', 'badge_bg' => '#fff7ed', 'border' => '#fed7aa'],
             ['key' => 'forpis', 'name' => 'Forpis', 'count' => $forpis, 'icon' => 'fa-people-group', 'color' => '#7c3aed', 'badge_bg' => '#faf5ff', 'border' => '#e9d5ff'],
-            ['key' => 'pengurus', 'name' => 'Pengurus PMI', 'count' => $pengurus, 'icon' => 'fa-user-tie', 'color' => '#059669', 'badge_bg' => '#f0fdf4', 'border' => '#bbf7d0']
+            ['key' => 'pengurus', 'name' => 'Pengurus PMI', 'count' => $pengurus, 'icon' => 'fa-user-tie', 'color' => '#059669', 'badge_bg' => '#f0fdf4', 'border' => '#bbf7d0'],
+            ['key' => 'pmr_mula', 'name' => 'Kontingen PMR Mula', 'count' => $pmrMula, 'icon' => 'fa-child', 'color' => '#16a34a', 'badge_bg' => '#f0fdf4', 'border' => '#bbf7d0']
         ]
     ];
 }

@@ -835,8 +835,8 @@ const App = {
               </div>
               <div class="metric-data">
                 <div class="metric-number" id="statTotalUnits">-</div>
-                <div class="metric-label">Kontingen Unit PMR</div>
-                <div class="metric-sub" id="statSubUnits">Madya & Wira (55 Sekolah)</div>
+                <div class="metric-label">Unit & Kontingen PMR</div>
+                <div class="metric-sub" id="statSubUnits">Kontingen PMR & Unsur PMI</div>
               </div>
             </div>
 
@@ -941,6 +941,16 @@ const App = {
                 <div>
                   <div style="font-size: 0.72rem; color: #166534; font-weight: 700;">Pengurus PMI</div>
                   <div style="font-size: 1.2rem; font-weight: 800; color: #059669; line-height: 1.2;" id="statGroup_pengurus">-</div>
+                </div>
+              </div>
+
+              <div class="peserta-group-pill" id="statGroup_mula_wrap" style="display: none; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 0.65rem 0.85rem; align-items: center; gap: 0.65rem;">
+                <div style="width: 34px; height: 34px; border-radius: 8px; background: #16a34a; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; flex-shrink: 0;">
+                  <i class="fa-solid fa-child"></i>
+                </div>
+                <div>
+                  <div style="font-size: 0.72rem; color: #15803d; font-weight: 700;">PMR Mula</div>
+                  <div style="font-size: 1.2rem; font-weight: 800; color: #16a34a; line-height: 1.2;" id="statGroup_mula">-</div>
                 </div>
               </div>
             </div>
@@ -1234,9 +1244,17 @@ const App = {
       const pEl = document.getElementById('statTotalPeserta');
       const eEl = document.getElementById('statTotalEvents');
 
-      if (uEl) uEl.textContent = pmrUnits.length.toLocaleString('id-ID');
+      const totalUnitsCount = (units || []).length;
+      const pmrCount = pmrUnits.length;
+      const nonPmrCount = totalUnitsCount - pmrCount;
+
+      if (uEl) uEl.textContent = totalUnitsCount.toLocaleString('id-ID');
       if (subUnitsEl) {
-        subUnitsEl.textContent = `${pmrUnits.length} Madya & Wira (Total: ${units.length} Unit)`;
+        if (nonPmrCount > 0) {
+          subUnitsEl.textContent = `${pmrCount} Kontingen PMR • ${nonPmrCount} Unsur PMI`;
+        } else {
+          subUnitsEl.textContent = `${pmrCount} Kontingen Sekolah PMR`;
+        }
       }
       if (pEl) pEl.textContent = totalParticipants.toLocaleString('id-ID');
       if (eEl) eEl.textContent = events.length.toLocaleString('id-ID');
@@ -1406,6 +1424,7 @@ const App = {
     const tsr = findCount('tsr');
     const forpis = findCount('forpis');
     const pengurus = findCount('pengurus');
+    const mula = findCount('pmr_mula');
 
     const wiraEl = document.getElementById('statGroup_wira');
     const madyaEl = document.getElementById('statGroup_madya');
@@ -1413,6 +1432,8 @@ const App = {
     const tsrEl = document.getElementById('statGroup_tsr');
     const forpisEl = document.getElementById('statGroup_forpis');
     const pengurusEl = document.getElementById('statGroup_pengurus');
+    const mulaEl = document.getElementById('statGroup_mula');
+    const mulaWrap = document.getElementById('statGroup_mula_wrap');
 
     if (wiraEl) wiraEl.textContent = Number(wira).toLocaleString('id-ID');
     if (madyaEl) madyaEl.textContent = Number(madya).toLocaleString('id-ID');
@@ -1420,6 +1441,15 @@ const App = {
     if (tsrEl) tsrEl.textContent = Number(tsr).toLocaleString('id-ID');
     if (forpisEl) forpisEl.textContent = Number(forpis).toLocaleString('id-ID');
     if (pengurusEl) pengurusEl.textContent = Number(pengurus).toLocaleString('id-ID');
+    if (mulaEl) mulaEl.textContent = Number(mula).toLocaleString('id-ID');
+    if (mulaWrap) {
+      mulaWrap.style.display = mula > 0 ? 'flex' : 'none';
+    }
+
+    const subPesertaEl = document.getElementById('statSubPeserta');
+    if (subPesertaEl) {
+      subPesertaEl.textContent = mula > 0 ? 'PMR (Wira, Madya, Mula) & Unsur PMI' : '6 Kelompok Kontingen & Unsur';
+    }
   },
 
   getOfficialActivitiesList() {

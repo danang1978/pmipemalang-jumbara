@@ -192,11 +192,11 @@ if ($method === 'GET' && $action === 'export') {
         } else if ($lowerReg === 'pengurus' || $lowerReg === 'pengurus pmi' || strpos($lowerReg, 'pengurus') !== false) {
             $where[] = "(LOWER(p.level) LIKE '%pengurus%' OR LOWER(p.level) LIKE '%pmi kab%' OR LOWER(p.level) LIKE '%pegawai%' OR LOWER(p.level) LIKE '%kepala markas%' OR LOWER(un.name) LIKE '%pmi kab%' OR LOWER(un.name) LIKE '%markas%' OR LOWER(un.name) LIKE '%pengurus%' OR LOWER(un.level_category) LIKE '%pmi kab%' OR LOWER(un.level_category) LIKE '%pengurus%')";
         } else if ($lowerReg === 'pmr wira' || $lowerReg === 'wira' || $lowerReg === 'kontingen pmr wira') {
-            $where[] = "(LOWER(un.level_category) LIKE '%wira%' OR LOWER(p.level) = 'wira' OR LOWER(p.registration_type) LIKE '%wira%' OR LOWER(un.name) LIKE '%sma%' OR LOWER(un.name) LIKE '%smk%' OR LOWER(un.name) LIKE '%man %' OR LOWER(un.name) LIKE '%ma %')";
+            $where[] = "(LOWER(p.level) = 'wira' OR LOWER(un.level_category) LIKE '%wira%' OR LOWER(p.registration_type) LIKE '%wira%' OR LOWER(un.name) LIKE '%sma%' OR LOWER(un.name) LIKE '%smk%' OR LOWER(un.name) LIKE 'man %' OR LOWER(un.name) LIKE '% man %')";
         } else if ($lowerReg === 'pmr madya' || $lowerReg === 'madya' || $lowerReg === 'kontingen pmr madya') {
-            $where[] = "(LOWER(un.level_category) LIKE '%madya%' OR LOWER(p.level) = 'madya' OR LOWER(p.registration_type) LIKE '%madya%' OR LOWER(un.name) LIKE '%smp%' OR LOWER(un.name) LIKE '%mts%')";
+            $where[] = "(LOWER(p.level) = 'madya' OR LOWER(un.level_category) LIKE '%madya%' OR LOWER(p.registration_type) LIKE '%madya%' OR LOWER(un.name) LIKE '%smp%' OR LOWER(un.name) LIKE '%mts%')";
         } else if ($lowerReg === 'pmr mula' || $lowerReg === 'mula' || $lowerReg === 'kontingen pmr mula') {
-            $where[] = "(LOWER(un.level_category) LIKE '%mula%' OR LOWER(p.level) = 'mula' OR LOWER(p.registration_type) LIKE '%mula%' OR LOWER(un.name) LIKE '%sd%' OR LOWER(un.name) LIKE '%mi %')";
+            $where[] = "(LOWER(p.level) = 'mula' OR LOWER(un.level_category) LIKE '%mula%' OR LOWER(p.registration_type) LIKE '%mula%' OR LOWER(un.name) LIKE '%sd%' OR LOWER(un.name) LIKE '%mi %')";
         } else if ($lowerReg === 'peserta') {
             $where[] = "p.registration_type = 'Peserta'";
         } else if (strpos($lowerReg, 'wira') !== false || strpos($lowerReg, 'madya') !== false || strpos($lowerReg, 'mula') !== false) {
@@ -466,11 +466,11 @@ if ($method === 'GET') {
         } else if ($lowerReg === 'pengurus' || $lowerReg === 'pengurus pmi' || strpos($lowerReg, 'pengurus') !== false) {
             $where[] = "(LOWER(p.level) LIKE '%pengurus%' OR LOWER(p.level) LIKE '%pmi kab%' OR LOWER(p.level) LIKE '%pegawai%' OR LOWER(p.level) LIKE '%kepala markas%' OR LOWER(un.name) LIKE '%pmi kab%' OR LOWER(un.name) LIKE '%markas%' OR LOWER(un.name) LIKE '%pengurus%' OR LOWER(un.level_category) LIKE '%pmi kab%' OR LOWER(un.level_category) LIKE '%pengurus%')";
         } else if ($lowerReg === 'pmr wira' || $lowerReg === 'wira' || $lowerReg === 'kontingen pmr wira') {
-            $where[] = "(LOWER(un.level_category) LIKE '%wira%' OR LOWER(p.level) = 'wira' OR LOWER(p.registration_type) LIKE '%wira%' OR LOWER(un.name) LIKE '%sma%' OR LOWER(un.name) LIKE '%smk%' OR LOWER(un.name) LIKE '%man %' OR LOWER(un.name) LIKE '%ma %')";
+            $where[] = "(LOWER(p.level) = 'wira' OR LOWER(un.level_category) LIKE '%wira%' OR LOWER(p.registration_type) LIKE '%wira%' OR LOWER(un.name) LIKE '%sma%' OR LOWER(un.name) LIKE '%smk%' OR LOWER(un.name) LIKE 'man %' OR LOWER(un.name) LIKE '% man %')";
         } else if ($lowerReg === 'pmr madya' || $lowerReg === 'madya' || $lowerReg === 'kontingen pmr madya') {
-            $where[] = "(LOWER(un.level_category) LIKE '%madya%' OR LOWER(p.level) = 'madya' OR LOWER(p.registration_type) LIKE '%madya%' OR LOWER(un.name) LIKE '%smp%' OR LOWER(un.name) LIKE '%mts%')";
+            $where[] = "(LOWER(p.level) = 'madya' OR LOWER(un.level_category) LIKE '%madya%' OR LOWER(p.registration_type) LIKE '%madya%' OR LOWER(un.name) LIKE '%smp%' OR LOWER(un.name) LIKE '%mts%')";
         } else if ($lowerReg === 'pmr mula' || $lowerReg === 'mula' || $lowerReg === 'kontingen pmr mula') {
-            $where[] = "(LOWER(un.level_category) LIKE '%mula%' OR LOWER(p.level) = 'mula' OR LOWER(p.registration_type) LIKE '%mula%' OR LOWER(un.name) LIKE '%sd%' OR LOWER(un.name) LIKE '%mi %')";
+            $where[] = "(LOWER(p.level) = 'mula' OR LOWER(un.level_category) LIKE '%mula%' OR LOWER(p.registration_type) LIKE '%mula%' OR LOWER(un.name) LIKE '%sd%' OR LOWER(un.name) LIKE '%mi %')";
         } else if ($lowerReg === 'peserta') {
             $where[] = "p.registration_type = 'Peserta'";
         } else if (strpos($lowerReg, 'wira') !== false || strpos($lowerReg, 'madya') !== false || strpos($lowerReg, 'mula') !== false) {
