@@ -222,6 +222,117 @@ function resolveSmartMapEmbed($val, $location = '', $mapUrl = '') {
     return $clean;
 }
 
+/**
+ * Calculates participants breakdown grouped into the 6 official Jumbara groups:
+ * 1. Kontingen PMR Wira
+ * 2. Kontingen PMR Madya
+ * 3. KSR
+ * 4. TSR
+ * 5. Forpis
+ * 6. Pengurus PMI
+ * (and PMR Mula if present)
+ */
+function getParticipantsGroupStats($pdo) {
+    $sql = "
+        SELECT 
+            CASE 
+                WHEN LOWER(COALESCE(p.level, '')) LIKE '%forpis%' 
+                     OR LOWER(COALESCE(p.registration_type, '')) LIKE '%forpis%' 
+                     OR LOWER(COALESCE(p.sub_categories, '')) LIKE '%forpis%' 
+                     OR LOWER(COALESCE(u.name, '')) LIKE '%forpis%' 
+                     OR LOWER(COALESCE(u.level_category, '')) LIKE '%forpis%' 
+                THEN 'forpis'
+
+                WHEN LOWER(COALESCE(p.level, '')) LIKE '%ksr%' 
+                     OR LOWER(COALESCE(p.registration_type, '')) LIKE '%ksr%' 
+                     OR LOWER(COALESCE(u.name, '')) LIKE '%ksr%' 
+                     OR LOWER(COALESCE(u.level_category, '')) LIKE '%ksr%' 
+                THEN 'ksr'
+
+                WHEN LOWER(COALESCE(p.level, '')) LIKE '%tsr%' 
+                     OR LOWER(COALESCE(p.registration_type, '')) LIKE '%tsr%' 
+                     OR LOWER(COALESCE(u.name, '')) LIKE '%tsr%' 
+                     OR LOWER(COALESCE(u.level_category, '')) LIKE '%tsr%' 
+                THEN 'tsr'
+
+                WHEN LOWER(COALESCE(p.level, '')) LIKE '%pengurus%' 
+                     OR LOWER(COALESCE(p.level, '')) LIKE '%pmi kab%' 
+                     OR LOWER(COALESCE(p.level, '')) LIKE '%pegawai%' 
+                     OR LOWER(COALESCE(p.level, '')) LIKE '%kepala markas%' 
+                     OR LOWER(COALESCE(u.name, '')) LIKE '%pmi kab%' 
+                     OR LOWER(COALESCE(u.name, '')) LIKE '%markas%' 
+                     OR LOWER(COALESCE(u.name, '')) LIKE '%pengurus%' 
+                     OR LOWER(COALESCE(u.level_category, '')) LIKE '%pmi kab%' 
+                     OR LOWER(COALESCE(u.level_category, '')) LIKE '%pengurus%' 
+                THEN 'pengurus'
+
+                WHEN LOWER(COALESCE(u.level_category, '')) LIKE '%wira%' 
+                     OR LOWER(COALESCE(p.level, '')) LIKE '%wira%' 
+                     OR LOWER(COALESCE(p.registration_type, '')) LIKE '%wira%' 
+                     OR LOWER(COALESCE(u.name, '')) LIKE '%sma%' 
+                     OR LOWER(COALESCE(u.name, '')) LIKE '%smk%' 
+                     OR LOWER(COALESCE(u.name, '')) LIKE '%man %' 
+                     OR LOWER(COALESCE(u.name, '')) LIKE '%ma %' 
+                THEN 'pmr_wira'
+
+                WHEN LOWER(COALESCE(u.level_category, '')) LIKE '%madya%' 
+                     OR LOWER(COALESCE(p.level, '')) LIKE '%madya%' 
+                     OR LOWER(COALESCE(p.registration_type, '')) LIKE '%madya%' 
+                     OR LOWER(COALESCE(u.name, '')) LIKE '%smp%' 
+                     OR LOWER(COALESCE(u.name, '')) LIKE '%mts%' 
+                THEN 'pmr_madya'
+
+                WHEN LOWER(COALESCE(u.level_category, '')) LIKE '%mula%' 
+                     OR LOWER(COALESCE(p.level, '')) LIKE '%mula%' 
+                     OR LOWER(COALESCE(p.registration_type, '')) LIKE '%mula%' 
+                     OR LOWER(COALESCE(u.name, '')) LIKE '%sd%' 
+                     OR LOWER(COALESCE(u.name, '')) LIKE '%mi %' 
+                THEN 'pmr_mula'
+
+                ELSE 'lainnya'
+            END AS group_key,
+            COUNT(*) as total
+        FROM participants p
+        LEFT JOIN units u ON p.unit_id = u.id
+        WHERE p.status != 'rejected'
+        GROUP BY group_key
+    ";
+    try {
+        $stmt = $pdo->query($sql);
+        $rows = $stmt->fetchAll(PDO::FETCH_KEY_PAIR) ?: [];
+    } catch (Exception $e) {
+        $rows = [];
+    }
+
+    $pmrWira = (int)($rows['pmr_wira'] ?? 0);
+    $pmrMadya = (int)($rows['pmr_madya'] ?? 0);
+    $ksr = (int)($rows['ksr'] ?? 0);
+    $tsr = (int)($rows['tsr'] ?? 0);
+    $forpis = (int)($rows['forpis'] ?? 0);
+    $pengurus = (int)($rows['pengurus'] ?? 0);
+    $pmrMula = (int)($rows['pmr_mula'] ?? 0);
+    $total = array_sum($rows);
+
+    return [
+        'total' => $total,
+        'pmr_wira' => $pmrWira,
+        'pmr_madya' => $pmrMadya,
+        'ksr' => $ksr,
+        'tsr' => $tsr,
+        'forpis' => $forpis,
+        'pengurus' => $pengurus,
+        'pmr_mula' => $pmrMula,
+        'groups' => [
+            ['key' => 'pmr_wira', 'name' => 'Kontingen PMR Wira', 'count' => $pmrWira, 'icon' => 'fa-graduation-cap', 'color' => '#dc2626', 'badge_bg' => '#fef2f2', 'border' => '#fecaca'],
+            ['key' => 'pmr_madya', 'name' => 'Kontingen PMR Madya', 'count' => $pmrMadya, 'icon' => 'fa-school', 'color' => '#0284c7', 'badge_bg' => '#f0f9ff', 'border' => '#bae6fd'],
+            ['key' => 'ksr', 'name' => 'KSR', 'count' => $ksr, 'icon' => 'fa-hand-holding-medical', 'color' => '#e11d48', 'badge_bg' => '#fff1f2', 'border' => '#fecdd3'],
+            ['key' => 'tsr', 'name' => 'TSR', 'count' => $tsr, 'icon' => 'fa-heart-pulse', 'color' => '#ea580c', 'badge_bg' => '#fff7ed', 'border' => '#fed7aa'],
+            ['key' => 'forpis', 'name' => 'Forpis', 'count' => $forpis, 'icon' => 'fa-people-group', 'color' => '#7c3aed', 'badge_bg' => '#faf5ff', 'border' => '#e9d5ff'],
+            ['key' => 'pengurus', 'name' => 'Pengurus PMI', 'count' => $pengurus, 'icon' => 'fa-user-tie', 'color' => '#059669', 'badge_bg' => '#f0fdf4', 'border' => '#bbf7d0']
+        ]
+    ];
+}
+
 // Fetch all settings from MySQL table with static in-memory caching
 function getAppSettings($forceRefresh = false) {
     static $cachedSettings = null;

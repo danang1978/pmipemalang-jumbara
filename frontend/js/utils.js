@@ -1179,33 +1179,87 @@ ${rows.map((row, idx) => `
     return `${prefix}-••••-${suffix}`;
   },
 
-  // Check if a unit is an official PMR School Contingent (not KSR / TSR / PMI Headquarters)
+  // Check if a unit is an official PMR School Contingent (not KSR / TSR / Forpis / Pengurus / PMI Headquarters)
   isPmrUnit(u) {
     if (!u) return false;
     const cat = (u.level_category || '').toUpperCase().trim();
     const name = (u.name || u.unit_name || '').toUpperCase().trim();
-    if (cat.includes('KSR') || cat.includes('TSR') || cat.includes('PMI KAB') || cat.includes('MARKAS') ||
-        name.includes('KSR') || name.includes('TSR') || name.startsWith('PMI ') || name.includes('MARKAS PMI') || name.includes('PMI KABUPATEN')) {
+    if (cat.includes('KSR') || cat.includes('TSR') || cat.includes('FORPIS') || cat.includes('PENGURUS') || cat.includes('PMI KAB') || cat.includes('MARKAS') || cat.includes('PEGAWAI') || cat.includes('PANITIA') ||
+        name.includes('KSR') || name.includes('TSR') || name.includes('FORPIS') || name.includes('PENGURUS') || name.startsWith('PMI ') || name.includes('MARKAS PMI') || name.includes('PMI KABUPATEN') || name.includes('STAF PMI')) {
       return false;
     }
     return true;
   },
 
-  // Identify unit category: 'PMR', 'KSR', 'TSR', or 'PMI Kab'
+  // Identify unit category: 'Forpis', 'KSR', 'TSR', 'Pengurus PMI', 'Kontingen PMR Wira', 'Kontingen PMR Madya', 'Kontingen PMR Mula', or 'PMR'
   getUnitCategory(u) {
     if (!u) return 'PMR';
     const cat = (u.level_category || '').toUpperCase().trim();
     const name = (u.name || u.unit_name || '').toUpperCase().trim();
+    if (cat.includes('FORPIS') || name.includes('FORPIS')) {
+      return 'Forpis';
+    }
     if (cat === 'KSR' || cat.includes('KSR') || name.startsWith('KSR') || name.includes(' KSR ') || name.includes('KSR-') || name.includes('KORPS SUKARELA')) {
       return 'KSR';
     }
     if (cat === 'TSR' || cat.includes('TSR') || name.startsWith('TSR') || name.includes(' TSR ') || name.includes('TSR-') || name.includes('TENAGA SUKARELA')) {
       return 'TSR';
     }
-    if (cat === 'PMI KAB' || cat.includes('PMI KAB') || cat.includes('MARKAS') || name.includes('PMI KAB') || name.includes('MARKAS PMI') || name.includes('PMI KABUPATEN') || name.includes('PENGURUS PMI') || name.includes('STAF PMI')) {
-      return 'PMI Kab';
+    if (cat.includes('PENGURUS') || name.includes('PENGURUS') || cat.includes('PMI KAB') || cat.includes('MARKAS') || cat.includes('PEGAWAI') || name.includes('PMI KAB') || name.includes('MARKAS PMI') || name.includes('PMI KABUPATEN') || name.includes('STAF PMI')) {
+      return 'Pengurus PMI';
+    }
+    if (cat.includes('WIRA') || name.includes('SMA') || name.includes('SMK') || name.includes('MAN ') || name.includes('MA ')) {
+      return 'Kontingen PMR Wira';
+    }
+    if (cat.includes('MADYA') || name.includes('SMP') || name.includes('MTS')) {
+      return 'Kontingen PMR Madya';
+    }
+    if (cat.includes('MULA') || name.includes('SD') || name.includes('MI ')) {
+      return 'Kontingen PMR Mula';
     }
     return 'PMR';
+  },
+
+  // Map any participant and/or unit to one of the 6 official Jumbara groups
+  getParticipantGroup(p, u = null) {
+    if (!p) return 'Kontingen PMR Wira';
+    const unit = u || (p.unit_name ? { name: p.unit_name, level_category: p.level_category || '' } : null);
+    const uCat = (unit?.level_category || '').toUpperCase().trim();
+    const uName = (unit?.name || '').toUpperCase().trim();
+    const pLvl = (p.level || '').toUpperCase().trim();
+    const pReg = (p.registration_type || '').toUpperCase().trim();
+    const pSub = typeof p.sub_categories === 'string' ? p.sub_categories.toUpperCase() : (Array.isArray(p.sub_categories) ? p.sub_categories.join(' ').toUpperCase() : '');
+
+    // 1. Forpis
+    if (pLvl.includes('FORPIS') || pReg.includes('FORPIS') || pSub.includes('FORPIS') || uName.includes('FORPIS') || uCat.includes('FORPIS')) {
+      return 'Forpis';
+    }
+    // 2. KSR
+    if (pLvl.includes('KSR') || pReg.includes('KSR') || uCat.includes('KSR') || uName.includes('KSR')) {
+      return 'KSR';
+    }
+    // 3. TSR
+    if (pLvl.includes('TSR') || pReg.includes('TSR') || uCat.includes('TSR') || uName.includes('TSR')) {
+      return 'TSR';
+    }
+    // 4. Pengurus PMI
+    if (pLvl.includes('PENGURUS') || pLvl.includes('PMI KAB') || pLvl.includes('PEGAWAI') || pLvl.includes('KEPALA MARKAS') ||
+        uName.includes('PMI KAB') || uName.includes('MARKAS') || uName.includes('PENGURUS') || uCat.includes('PMI KAB') || uCat.includes('PENGURUS')) {
+      return 'Pengurus PMI';
+    }
+    // 5. Kontingen PMR Wira
+    if (uCat.includes('WIRA') || pLvl.includes('WIRA') || pReg.includes('WIRA') || uName.includes('SMA') || uName.includes('SMK') || uName.includes('MAN ') || uName.includes('MA ')) {
+      return 'Kontingen PMR Wira';
+    }
+    // 6. Kontingen PMR Madya
+    if (uCat.includes('MADYA') || pLvl.includes('MADYA') || pReg.includes('MADYA') || uName.includes('SMP') || uName.includes('MTS')) {
+      return 'Kontingen PMR Madya';
+    }
+    // PMR Mula fallback (if applicable)
+    if (uCat.includes('MULA') || pLvl.includes('MULA') || pReg.includes('MULA') || uName.includes('SD') || uName.includes('MI ')) {
+      return 'Kontingen PMR Mula';
+    }
+    return 'Kontingen PMR Wira';
   },
 
   sanitizeMapEmbedUrl(url, currentSettings = null) {

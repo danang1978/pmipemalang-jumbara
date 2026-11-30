@@ -148,6 +148,7 @@ if ($method === 'GET' && $action === 'stats') {
     foreach ($counts as $k => $v) {
         $counts[$k] = (int)$v;
     }
+    $counts['group_stats'] = getParticipantsGroupStats($pdo);
     jsonResponse($counts);
 }
 
@@ -182,9 +183,25 @@ if ($method === 'GET' && $action === 'export') {
     }
     if ($registrationType !== '') {
         $lowerReg = strtolower($registrationType);
-        if (strpos($lowerReg, 'wira') !== false || strpos($lowerReg, 'madya') !== false || strpos($lowerReg, 'mula') !== false) {
+        if ($lowerReg === 'forpis' || strpos($lowerReg, 'forpis') !== false) {
+            $where[] = "(LOWER(p.level) LIKE '%forpis%' OR LOWER(p.registration_type) LIKE '%forpis%' OR LOWER(p.sub_categories) LIKE '%forpis%' OR LOWER(un.name) LIKE '%forpis%' OR LOWER(un.level_category) LIKE '%forpis%')";
+        } else if ($lowerReg === 'ksr' || strpos($lowerReg, 'ksr') !== false) {
+            $where[] = "(LOWER(p.level) LIKE '%ksr%' OR LOWER(p.registration_type) LIKE '%ksr%' OR LOWER(un.name) LIKE '%ksr%' OR LOWER(un.level_category) LIKE '%ksr%')";
+        } else if ($lowerReg === 'tsr' || strpos($lowerReg, 'tsr') !== false) {
+            $where[] = "(LOWER(p.level) LIKE '%tsr%' OR LOWER(p.registration_type) LIKE '%tsr%' OR LOWER(un.name) LIKE '%tsr%' OR LOWER(un.level_category) LIKE '%tsr%')";
+        } else if ($lowerReg === 'pengurus' || $lowerReg === 'pengurus pmi' || strpos($lowerReg, 'pengurus') !== false) {
+            $where[] = "(LOWER(p.level) LIKE '%pengurus%' OR LOWER(p.level) LIKE '%pmi kab%' OR LOWER(p.level) LIKE '%pegawai%' OR LOWER(p.level) LIKE '%kepala markas%' OR LOWER(un.name) LIKE '%pmi kab%' OR LOWER(un.name) LIKE '%markas%' OR LOWER(un.name) LIKE '%pengurus%' OR LOWER(un.level_category) LIKE '%pmi kab%' OR LOWER(un.level_category) LIKE '%pengurus%')";
+        } else if ($lowerReg === 'pmr wira' || $lowerReg === 'wira' || $lowerReg === 'kontingen pmr wira') {
+            $where[] = "(LOWER(un.level_category) LIKE '%wira%' OR LOWER(p.level) = 'wira' OR LOWER(p.registration_type) LIKE '%wira%' OR LOWER(un.name) LIKE '%sma%' OR LOWER(un.name) LIKE '%smk%' OR LOWER(un.name) LIKE '%man %' OR LOWER(un.name) LIKE '%ma %')";
+        } else if ($lowerReg === 'pmr madya' || $lowerReg === 'madya' || $lowerReg === 'kontingen pmr madya') {
+            $where[] = "(LOWER(un.level_category) LIKE '%madya%' OR LOWER(p.level) = 'madya' OR LOWER(p.registration_type) LIKE '%madya%' OR LOWER(un.name) LIKE '%smp%' OR LOWER(un.name) LIKE '%mts%')";
+        } else if ($lowerReg === 'pmr mula' || $lowerReg === 'mula' || $lowerReg === 'kontingen pmr mula') {
+            $where[] = "(LOWER(un.level_category) LIKE '%mula%' OR LOWER(p.level) = 'mula' OR LOWER(p.registration_type) LIKE '%mula%' OR LOWER(un.name) LIKE '%sd%' OR LOWER(un.name) LIKE '%mi %')";
+        } else if ($lowerReg === 'peserta') {
+            $where[] = "p.registration_type = 'Peserta'";
+        } else if (strpos($lowerReg, 'wira') !== false || strpos($lowerReg, 'madya') !== false || strpos($lowerReg, 'mula') !== false) {
             $where[] = "(LOWER(p.level) LIKE ? OR LOWER(p.registration_type) LIKE ?)";
-            $cleanLevel = '%' . str_replace(['pmr ', 'pmr'], '', $lowerReg) . '%';
+            $cleanLevel = '%' . str_replace(['pmr ', 'pmr', 'kontingen '], '', $lowerReg) . '%';
             $params[] = $cleanLevel;
             $params[] = $cleanLevel;
         } else {
@@ -395,9 +412,8 @@ if ($method === 'GET') {
     $limit = min(100, max(1, (int)($_GET['limit'] ?? 25)));
 
     if (!$user) {
-        // Count total participants for public display without leaking personal data
-        $stmtCount = $pdo->query("SELECT COUNT(*) FROM participants WHERE status != 'rejected'");
-        $totalRecords = (int)$stmtCount->fetchColumn();
+        $groupStats = getParticipantsGroupStats($pdo);
+        $totalRecords = $groupStats['total'];
 
         jsonResponse([
             'data' => [],
@@ -406,7 +422,8 @@ if ($method === 'GET') {
                 'page' => 1,
                 'limit' => $limit,
                 'total_pages' => (int)ceil($totalRecords / $limit) ?: 1
-            ]
+            ],
+            'group_stats' => $groupStats
         ]);
     }
 
@@ -440,12 +457,20 @@ if ($method === 'GET') {
     $registrationType = trim($_GET['registration_type'] ?? $_GET['category'] ?? '');
     if ($registrationType !== '') {
         $lowerReg = strtolower($registrationType);
-        if ($lowerReg === 'pmr wira' || $lowerReg === 'wira') {
-            $where[] = "(p.level = 'Wira' OR p.registration_type = 'PMR Wira' OR p.registration_type = 'Wira')";
-        } else if ($lowerReg === 'pmr madya' || $lowerReg === 'madya') {
-            $where[] = "(p.level = 'Madya' OR p.registration_type = 'PMR Madya' OR p.registration_type = 'Madya')";
-        } else if ($lowerReg === 'pmr mula' || $lowerReg === 'mula') {
-            $where[] = "(p.level = 'Mula' OR p.registration_type = 'PMR Mula' OR p.registration_type = 'Mula')";
+        if ($lowerReg === 'forpis' || strpos($lowerReg, 'forpis') !== false) {
+            $where[] = "(LOWER(p.level) LIKE '%forpis%' OR LOWER(p.registration_type) LIKE '%forpis%' OR LOWER(p.sub_categories) LIKE '%forpis%' OR LOWER(un.name) LIKE '%forpis%' OR LOWER(un.level_category) LIKE '%forpis%')";
+        } else if ($lowerReg === 'ksr' || strpos($lowerReg, 'ksr') !== false) {
+            $where[] = "(LOWER(p.level) LIKE '%ksr%' OR LOWER(p.registration_type) LIKE '%ksr%' OR LOWER(un.name) LIKE '%ksr%' OR LOWER(un.level_category) LIKE '%ksr%')";
+        } else if ($lowerReg === 'tsr' || strpos($lowerReg, 'tsr') !== false) {
+            $where[] = "(LOWER(p.level) LIKE '%tsr%' OR LOWER(p.registration_type) LIKE '%tsr%' OR LOWER(un.name) LIKE '%tsr%' OR LOWER(un.level_category) LIKE '%tsr%')";
+        } else if ($lowerReg === 'pengurus' || $lowerReg === 'pengurus pmi' || strpos($lowerReg, 'pengurus') !== false) {
+            $where[] = "(LOWER(p.level) LIKE '%pengurus%' OR LOWER(p.level) LIKE '%pmi kab%' OR LOWER(p.level) LIKE '%pegawai%' OR LOWER(p.level) LIKE '%kepala markas%' OR LOWER(un.name) LIKE '%pmi kab%' OR LOWER(un.name) LIKE '%markas%' OR LOWER(un.name) LIKE '%pengurus%' OR LOWER(un.level_category) LIKE '%pmi kab%' OR LOWER(un.level_category) LIKE '%pengurus%')";
+        } else if ($lowerReg === 'pmr wira' || $lowerReg === 'wira' || $lowerReg === 'kontingen pmr wira') {
+            $where[] = "(LOWER(un.level_category) LIKE '%wira%' OR LOWER(p.level) = 'wira' OR LOWER(p.registration_type) LIKE '%wira%' OR LOWER(un.name) LIKE '%sma%' OR LOWER(un.name) LIKE '%smk%' OR LOWER(un.name) LIKE '%man %' OR LOWER(un.name) LIKE '%ma %')";
+        } else if ($lowerReg === 'pmr madya' || $lowerReg === 'madya' || $lowerReg === 'kontingen pmr madya') {
+            $where[] = "(LOWER(un.level_category) LIKE '%madya%' OR LOWER(p.level) = 'madya' OR LOWER(p.registration_type) LIKE '%madya%' OR LOWER(un.name) LIKE '%smp%' OR LOWER(un.name) LIKE '%mts%')";
+        } else if ($lowerReg === 'pmr mula' || $lowerReg === 'mula' || $lowerReg === 'kontingen pmr mula') {
+            $where[] = "(LOWER(un.level_category) LIKE '%mula%' OR LOWER(p.level) = 'mula' OR LOWER(p.registration_type) LIKE '%mula%' OR LOWER(un.name) LIKE '%sd%' OR LOWER(un.name) LIKE '%mi %')";
         } else if ($lowerReg === 'peserta') {
             $where[] = "p.registration_type = 'Peserta'";
         } else if (strpos($lowerReg, 'wira') !== false || strpos($lowerReg, 'madya') !== false || strpos($lowerReg, 'mula') !== false) {
@@ -520,7 +545,8 @@ if ($method === 'GET') {
                 'page' => 1,
                 'limit' => count($items),
                 'total_pages' => 1
-            ]
+            ],
+            'group_stats' => getParticipantsGroupStats($pdo)
         ]);
     } else {
         $sql = "
@@ -565,7 +591,8 @@ if ($method === 'GET') {
                 'page' => $page,
                 'limit' => $limit,
                 'total_pages' => (int)ceil($totalRecords / $limit) ?: 1
-            ]
+            ],
+            'group_stats' => getParticipantsGroupStats($pdo)
         ]);
     }
 }

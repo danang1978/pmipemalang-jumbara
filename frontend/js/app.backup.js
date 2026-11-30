@@ -836,7 +836,7 @@ const App = {
               <div class="metric-data">
                 <div class="metric-number" id="statTotalUnits">-</div>
                 <div class="metric-label">Kontingen Unit PMR</div>
-                <div class="metric-sub">Mula, Madya & Wira</div>
+                <div class="metric-sub" id="statSubUnits">Madya & Wira (55 Sekolah)</div>
               </div>
             </div>
 
@@ -847,7 +847,7 @@ const App = {
               <div class="metric-data">
                 <div class="metric-number" id="statTotalPeserta">-</div>
                 <div class="metric-label">Peserta Terdaftar</div>
-                <div class="metric-sub">Relawan Muda PMR</div>
+                <div class="metric-sub" id="statSubPeserta">6 Kelompok Kontingen & Unsur</div>
               </div>
             </div>
 
@@ -870,6 +870,78 @@ const App = {
                 <div class="metric-number" style="font-size: 1.85rem; letter-spacing: -0.5px; color: #7c3aed;">Tri Bakti</div>
                 <div class="metric-label">Prinsip Relawan PMR</div>
                 <div class="metric-sub">Jumpa, Bakti, Gembira</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 1B: 6 KELOMPOK PESERTA TERDAFTAR -->
+          <div class="peserta-groups-strip" id="pesertaGroupsStrip" style="margin-top: 1.25rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 1.15rem 1.25rem; box-shadow: 0 4px 15px rgba(0,0,0,0.03);">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.85rem; border-bottom: 1px solid #f1f5f9; padding-bottom: 0.65rem;">
+              <div style="font-size: 0.88rem; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 0.5rem;">
+                <i class="fa-solid fa-layer-group" style="color: #2563eb;"></i>
+                Pengelompokan Peserta Terdaftar:
+              </div>
+              <span style="font-size: 0.78rem; color: #64748b; font-weight: 600;">Kontingen PMR & Unsur Pendukung PMI</span>
+            </div>
+            <div class="peserta-groups-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem;">
+              <div class="peserta-group-pill" style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 0.65rem 0.85rem; display: flex; align-items: center; gap: 0.65rem;">
+                <div style="width: 34px; height: 34px; border-radius: 8px; background: #dc2626; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; flex-shrink: 0;">
+                  <i class="fa-solid fa-graduation-cap"></i>
+                </div>
+                <div>
+                  <div style="font-size: 0.72rem; color: #991b1b; font-weight: 700;">PMR Wira</div>
+                  <div style="font-size: 1.2rem; font-weight: 800; color: #dc2626; line-height: 1.2;" id="statGroup_wira">-</div>
+                </div>
+              </div>
+
+              <div class="peserta-group-pill" style="background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 10px; padding: 0.65rem 0.85rem; display: flex; align-items: center; gap: 0.65rem;">
+                <div style="width: 34px; height: 34px; border-radius: 8px; background: #0284c7; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; flex-shrink: 0;">
+                  <i class="fa-solid fa-school"></i>
+                </div>
+                <div>
+                  <div style="font-size: 0.72rem; color: #075985; font-weight: 700;">PMR Madya</div>
+                  <div style="font-size: 1.2rem; font-weight: 800; color: #0284c7; line-height: 1.2;" id="statGroup_madya">-</div>
+                </div>
+              </div>
+
+              <div class="peserta-group-pill" style="background: #fff1f2; border: 1px solid #fecdd3; border-radius: 10px; padding: 0.65rem 0.85rem; display: flex; align-items: center; gap: 0.65rem;">
+                <div style="width: 34px; height: 34px; border-radius: 8px; background: #e11d48; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; flex-shrink: 0;">
+                  <i class="fa-solid fa-hand-holding-medical"></i>
+                </div>
+                <div>
+                  <div style="font-size: 0.72rem; color: #9f1239; font-weight: 700;">KSR</div>
+                  <div style="font-size: 1.2rem; font-weight: 800; color: #e11d48; line-height: 1.2;" id="statGroup_ksr">-</div>
+                </div>
+              </div>
+
+              <div class="peserta-group-pill" style="background: #fff7ed; border: 1px solid #fed7aa; border-radius: 10px; padding: 0.65rem 0.85rem; display: flex; align-items: center; gap: 0.65rem;">
+                <div style="width: 34px; height: 34px; border-radius: 8px; background: #ea580c; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; flex-shrink: 0;">
+                  <i class="fa-solid fa-heart-pulse"></i>
+                </div>
+                <div>
+                  <div style="font-size: 0.72rem; color: #9a3412; font-weight: 700;">TSR</div>
+                  <div style="font-size: 1.2rem; font-weight: 800; color: #ea580c; line-height: 1.2;" id="statGroup_tsr">-</div>
+                </div>
+              </div>
+
+              <div class="peserta-group-pill" style="background: #faf5ff; border: 1px solid #e9d5ff; border-radius: 10px; padding: 0.65rem 0.85rem; display: flex; align-items: center; gap: 0.65rem;">
+                <div style="width: 34px; height: 34px; border-radius: 8px; background: #7c3aed; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; flex-shrink: 0;">
+                  <i class="fa-solid fa-people-group"></i>
+                </div>
+                <div>
+                  <div style="font-size: 0.72rem; color: #581c87; font-weight: 700;">Forpis</div>
+                  <div style="font-size: 1.2rem; font-weight: 800; color: #7c3aed; line-height: 1.2;" id="statGroup_forpis">-</div>
+                </div>
+              </div>
+
+              <div class="peserta-group-pill" style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 0.65rem 0.85rem; display: flex; align-items: center; gap: 0.65rem;">
+                <div style="width: 34px; height: 34px; border-radius: 8px; background: #059669; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; flex-shrink: 0;">
+                  <i class="fa-solid fa-user-tie"></i>
+                </div>
+                <div>
+                  <div style="font-size: 0.72rem; color: #166534; font-weight: 700;">Pengurus PMI</div>
+                  <div style="font-size: 1.2rem; font-weight: 800; color: #059669; line-height: 1.2;" id="statGroup_pengurus">-</div>
+                </div>
               </div>
             </div>
           </div>
@@ -1148,20 +1220,30 @@ const App = {
   async loadPublicData() {
     try {
       const units = await API.getUnits();
+      const pmrUnits = (units || []).filter(u => Utils.isPmrUnit(u));
       const events = await API.getEvents();
       const announcements = await API.getAnnouncements();
       const rawStandings = await API.getStandings();
       const standings = (rawStandings || []).filter(s => Utils.isPmrUnit({ level_category: s.level_category, name: s.unit_name || s.name }));
       const participantsRes = await API.getParticipants({ limit: 1 });
       const totalParticipants = participantsRes.pagination ? participantsRes.pagination.total : (Array.isArray(participantsRes) ? participantsRes.length : 0);
+      const groupStats = participantsRes.group_stats || null;
 
       const uEl = document.getElementById('statTotalUnits');
+      const subUnitsEl = document.getElementById('statSubUnits');
       const pEl = document.getElementById('statTotalPeserta');
       const eEl = document.getElementById('statTotalEvents');
 
-      if (uEl) uEl.textContent = units.length.toLocaleString('id-ID');
+      if (uEl) uEl.textContent = pmrUnits.length.toLocaleString('id-ID');
+      if (subUnitsEl) {
+        subUnitsEl.textContent = `${pmrUnits.length} Madya & Wira (Total: ${units.length} Unit)`;
+      }
       if (pEl) pEl.textContent = totalParticipants.toLocaleString('id-ID');
       if (eEl) eEl.textContent = events.length.toLocaleString('id-ID');
+
+      if (groupStats) {
+        this.renderPesertaGroupStats(groupStats);
+      }
 
       const annContainer = document.getElementById('publicAnnouncementsList');
       if (annContainer) {
@@ -1302,6 +1384,42 @@ const App = {
     } catch (e) {
       console.error('Error loading public data:', e);
     }
+  },
+
+  renderPesertaGroupStats(groupStats) {
+    if (!groupStats) return;
+    const findCount = (key) => {
+      if (groupStats[key] !== undefined) return groupStats[key];
+      if (Array.isArray(groupStats.groups)) {
+        const item = groupStats.groups.find(g => g.key === key);
+        if (item) return item.count;
+      }
+      if (groupStats.groups && groupStats.groups[key] !== undefined) {
+        return groupStats.groups[key].count ?? groupStats.groups[key];
+      }
+      return 0;
+    };
+
+    const wira = findCount('pmr_wira');
+    const madya = findCount('pmr_madya');
+    const ksr = findCount('ksr');
+    const tsr = findCount('tsr');
+    const forpis = findCount('forpis');
+    const pengurus = findCount('pengurus');
+
+    const wiraEl = document.getElementById('statGroup_wira');
+    const madyaEl = document.getElementById('statGroup_madya');
+    const ksrEl = document.getElementById('statGroup_ksr');
+    const tsrEl = document.getElementById('statGroup_tsr');
+    const forpisEl = document.getElementById('statGroup_forpis');
+    const pengurusEl = document.getElementById('statGroup_pengurus');
+
+    if (wiraEl) wiraEl.textContent = Number(wira).toLocaleString('id-ID');
+    if (madyaEl) madyaEl.textContent = Number(madya).toLocaleString('id-ID');
+    if (ksrEl) ksrEl.textContent = Number(ksr).toLocaleString('id-ID');
+    if (tsrEl) tsrEl.textContent = Number(tsr).toLocaleString('id-ID');
+    if (forpisEl) forpisEl.textContent = Number(forpis).toLocaleString('id-ID');
+    if (pengurusEl) pengurusEl.textContent = Number(pengurus).toLocaleString('id-ID');
   },
 
   getOfficialActivitiesList() {
@@ -2196,6 +2314,10 @@ const App = {
     const wiraUnits = pmrUnits.filter(u => (u.level_category || '').toLowerCase().includes('wira'));
     const madyaUnits = pmrUnits.filter(u => (u.level_category || '').toLowerCase().includes('madya'));
     const mulaUnits = pmrUnits.filter(u => (u.level_category || '').toLowerCase().includes('mula'));
+    const ksrUnits = units.filter(u => Utils.getUnitCategory(u) === 'KSR');
+    const tsrUnits = units.filter(u => Utils.getUnitCategory(u) === 'TSR');
+    const forpisUnits = units.filter(u => Utils.getUnitCategory(u) === 'Forpis');
+    const pengurusUnits = units.filter(u => Utils.getUnitCategory(u) === 'Pengurus PMI' || Utils.getUnitCategory(u) === 'PMI Kab');
     const relawanUnits = units.filter(u => !Utils.isPmrUnit(u));
 
     // Filter based on active category tab
@@ -2204,7 +2326,11 @@ const App = {
     else if (activeCategory === 'Wira') filtered = wiraUnits;
     else if (activeCategory === 'Madya') filtered = madyaUnits;
     else if (activeCategory === 'Mula') filtered = mulaUnits;
-    else if (activeCategory === 'RELAWAN' || activeCategory === 'KSR' || activeCategory === 'TSR') filtered = relawanUnits;
+    else if (activeCategory === 'KSR') filtered = ksrUnits;
+    else if (activeCategory === 'TSR') filtered = tsrUnits;
+    else if (activeCategory === 'Forpis') filtered = forpisUnits;
+    else if (activeCategory === 'Pengurus') filtered = pengurusUnits;
+    else if (activeCategory === 'RELAWAN') filtered = relawanUnits;
 
     // Filter based on search term
     const term = (searchKeyword || '').trim().toLowerCase();
@@ -2221,7 +2347,7 @@ const App = {
     // Dynamic headers based on category
     let categoryTitle = 'Semua Kontingen PMR';
     let categoryIcon = 'fa-school';
-    let categoryDesc = 'Daftar seluruh kontingen PMR tingkat Mula (SD), Madya (SMP), dan Wira (SMA)';
+    let categoryDesc = 'Daftar seluruh kontingen PMR tingkat Madya (SMP) dan Wira (SMA) se-Kabupaten';
     let col2Title = 'Nama Unit Sekolah';
     let col3Title = 'Tingkat PMR';
     let col4Title = 'Pembina PMR';
@@ -2239,10 +2365,42 @@ const App = {
       categoryTitle = 'Kontingen PMR Mula';
       categoryIcon = 'fa-child';
       categoryDesc = 'Daftar kontingen PMR tingkat SD / MI se-Kabupaten';
-    } else if (activeCategory === 'RELAWAN' || activeCategory === 'KSR' || activeCategory === 'TSR') {
-      categoryTitle = 'Fasilitator & Relawan PMI (KSR / TSR / Markas)';
+    } else if (activeCategory === 'KSR') {
+      categoryTitle = 'Korps Sukarela (KSR)';
       categoryIcon = 'fa-hand-holding-medical';
-      categoryDesc = 'Daftar pangkalan KSR, TSR, dan Markas pendukung kegiatan (Non-Kontingen)';
+      categoryDesc = 'Daftar pangkalan dan personel Korps Sukarela PMI';
+      col2Title = 'Nama Pangkalan / Unit';
+      col3Title = 'Kategori Unsur';
+      col4Title = 'Penanggung Jawab';
+      col6Title = 'Alamat / Pangkalan';
+    } else if (activeCategory === 'TSR') {
+      categoryTitle = 'Tenaga Sukarela (TSR)';
+      categoryIcon = 'fa-heart-pulse';
+      categoryDesc = 'Daftar tenaga sukarela spesialis dan relawan profesi PMI';
+      col2Title = 'Nama Unit / Profesi';
+      col3Title = 'Kategori Unsur';
+      col4Title = 'Penanggung Jawab';
+      col6Title = 'Alamat / Domisili';
+    } else if (activeCategory === 'Forpis') {
+      categoryTitle = 'Forum Remaja Palang Merah Indonesia (Forpis)';
+      categoryIcon = 'fa-people-group';
+      categoryDesc = 'Daftar perwakilan Forpis PMI Kabupaten';
+      col2Title = 'Nama Unit / Pangkalan';
+      col3Title = 'Kategori Unsur';
+      col4Title = 'Koordinator / Pembina';
+      col6Title = 'Alamat / Sekretariat';
+    } else if (activeCategory === 'Pengurus') {
+      categoryTitle = 'Pengurus PMI Kabupaten';
+      categoryIcon = 'fa-user-tie';
+      categoryDesc = 'Daftar Pengurus, Pegawai, dan Pimpinan Markas PMI Kabupaten';
+      col2Title = 'Nama Unit / Bidang';
+      col3Title = 'Kategori Unsur';
+      col4Title = 'Pimpinan / Jabatan';
+      col6Title = 'Alamat Kantor';
+    } else if (activeCategory === 'RELAWAN') {
+      categoryTitle = 'Fasilitator & Relawan PMI';
+      categoryIcon = 'fa-hand-holding-medical';
+      categoryDesc = 'Daftar pangkalan KSR, TSR, Forpis, dan Pengurus pendukung kegiatan (Non-Kontingen)';
       col2Title = 'Nama Pangkalan / Unit';
       col3Title = 'Kategori Unsur';
       col4Title = 'Penanggung Jawab';
@@ -2274,14 +2432,47 @@ const App = {
               <span style="background: ${activeCategory === 'Madya' ? 'rgba(255,255,255,0.3)' : '#f1f5f9'}; color: ${activeCategory === 'Madya' ? '#ffffff' : '#475569'}; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.75rem;">${madyaUnits.length}</span>
             </button>
 
+            ${mulaUnits.length ? `
             <button type="button" 
               onclick="App.filterPublicUnits('Mula')" 
               style="cursor: pointer; padding: 0.5rem 0.95rem; border-radius: 999px; border: 1px solid ${activeCategory === 'Mula' ? '#16a34a' : '#cbd5e1'}; background: ${activeCategory === 'Mula' ? '#16a34a' : '#ffffff'}; color: ${activeCategory === 'Mula' ? '#ffffff' : '#334155'}; font-size: 0.85rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.45rem; transition: all 0.2s; box-shadow: ${activeCategory === 'Mula' ? '0 3px 10px rgba(22,163,74,0.25)' : 'none'};">
               <i class="fa-solid fa-child"></i> PMR Mula
               <span style="background: ${activeCategory === 'Mula' ? 'rgba(255,255,255,0.3)' : '#f1f5f9'}; color: ${activeCategory === 'Mula' ? '#ffffff' : '#475569'}; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.75rem;">${mulaUnits.length}</span>
-            </button>
+            </button>` : ''}
 
-            ${relawanUnits.length ? `
+            ${forpisUnits.length ? `
+            <button type="button" 
+              onclick="App.filterPublicUnits('Forpis')" 
+              style="cursor: pointer; padding: 0.5rem 0.95rem; border-radius: 999px; border: 1px solid ${activeCategory === 'Forpis' ? '#7c3aed' : '#cbd5e1'}; background: ${activeCategory === 'Forpis' ? '#7c3aed' : '#ffffff'}; color: ${activeCategory === 'Forpis' ? '#ffffff' : '#334155'}; font-size: 0.85rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.45rem; transition: all 0.2s; box-shadow: ${activeCategory === 'Forpis' ? '0 3px 10px rgba(124,58,237,0.25)' : 'none'};">
+              <i class="fa-solid fa-people-group"></i> Forpis
+              <span style="background: ${activeCategory === 'Forpis' ? 'rgba(255,255,255,0.3)' : '#f1f5f9'}; color: ${activeCategory === 'Forpis' ? '#ffffff' : '#475569'}; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.75rem;">${forpisUnits.length}</span>
+            </button>` : ''}
+
+            ${ksrUnits.length ? `
+            <button type="button" 
+              onclick="App.filterPublicUnits('KSR')" 
+              style="cursor: pointer; padding: 0.5rem 0.95rem; border-radius: 999px; border: 1px solid ${activeCategory === 'KSR' ? '#e11d48' : '#cbd5e1'}; background: ${activeCategory === 'KSR' ? '#e11d48' : '#ffffff'}; color: ${activeCategory === 'KSR' ? '#ffffff' : '#334155'}; font-size: 0.85rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.45rem; transition: all 0.2s; box-shadow: ${activeCategory === 'KSR' ? '0 3px 10px rgba(225,29,72,0.25)' : 'none'};">
+              <i class="fa-solid fa-hand-holding-medical"></i> KSR
+              <span style="background: ${activeCategory === 'KSR' ? 'rgba(255,255,255,0.3)' : '#f1f5f9'}; color: ${activeCategory === 'KSR' ? '#ffffff' : '#475569'}; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.75rem;">${ksrUnits.length}</span>
+            </button>` : ''}
+
+            ${tsrUnits.length ? `
+            <button type="button" 
+              onclick="App.filterPublicUnits('TSR')" 
+              style="cursor: pointer; padding: 0.5rem 0.95rem; border-radius: 999px; border: 1px solid ${activeCategory === 'TSR' ? '#ea580c' : '#cbd5e1'}; background: ${activeCategory === 'TSR' ? '#ea580c' : '#ffffff'}; color: ${activeCategory === 'TSR' ? '#ffffff' : '#334155'}; font-size: 0.85rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.45rem; transition: all 0.2s; box-shadow: ${activeCategory === 'TSR' ? '0 3px 10px rgba(234,88,12,0.25)' : 'none'};">
+              <i class="fa-solid fa-heart-pulse"></i> TSR
+              <span style="background: ${activeCategory === 'TSR' ? 'rgba(255,255,255,0.3)' : '#f1f5f9'}; color: ${activeCategory === 'TSR' ? '#ffffff' : '#475569'}; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.75rem;">${tsrUnits.length}</span>
+            </button>` : ''}
+
+            ${pengurusUnits.length ? `
+            <button type="button" 
+              onclick="App.filterPublicUnits('Pengurus')" 
+              style="cursor: pointer; padding: 0.5rem 0.95rem; border-radius: 999px; border: 1px solid ${activeCategory === 'Pengurus' ? '#059669' : '#cbd5e1'}; background: ${activeCategory === 'Pengurus' ? '#059669' : '#ffffff'}; color: ${activeCategory === 'Pengurus' ? '#ffffff' : '#334155'}; font-size: 0.85rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.45rem; transition: all 0.2s; box-shadow: ${activeCategory === 'Pengurus' ? '0 3px 10px rgba(5,150,105,0.25)' : 'none'};">
+              <i class="fa-solid fa-user-tie"></i> Pengurus PMI
+              <span style="background: ${activeCategory === 'Pengurus' ? 'rgba(255,255,255,0.3)' : '#f1f5f9'}; color: ${activeCategory === 'Pengurus' ? '#ffffff' : '#475569'}; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.75rem;">${pengurusUnits.length}</span>
+            </button>` : ''}
+
+            ${(!forpisUnits.length && !ksrUnits.length && !tsrUnits.length && !pengurusUnits.length && relawanUnits.length) ? `
               <button type="button" 
                 onclick="App.filterPublicUnits('RELAWAN')" 
                 style="cursor: pointer; padding: 0.5rem 0.95rem; border-radius: 999px; border: 1px solid ${activeCategory === 'RELAWAN' ? '#475569' : '#cbd5e1'}; background: ${activeCategory === 'RELAWAN' ? '#475569' : '#ffffff'}; color: ${activeCategory === 'RELAWAN' ? '#ffffff' : '#334155'}; font-size: 0.85rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.45rem; transition: all 0.2s; box-shadow: ${activeCategory === 'RELAWAN' ? '0 3px 10px rgba(71,85,105,0.25)' : 'none'};">
@@ -2317,20 +2508,28 @@ const App = {
     const getRowBadge = (u) => {
       const uCat = Utils.getUnitCategory(u);
       if (uCat === 'KSR') {
-        return `<span class="level-badge" style="background: #fee2e2; color: #991b1b; border: 1px solid #fecaca;"><i class="fa-solid fa-hand-holding-medical"></i> KSR</span>`;
+        return `<span class="level-badge" style="background: #fff1f2; color: #9f1239; border: 1px solid #fecdd3;"><i class="fa-solid fa-hand-holding-medical"></i> KSR</span>`;
       }
       if (uCat === 'TSR') {
-        return `<span class="level-badge" style="background: #fff7ed; color: #9a3412; border: 1px solid #ffedd5;"><i class="fa-solid fa-heart-pulse"></i> TSR</span>`;
+        return `<span class="level-badge" style="background: #fff7ed; color: #9a3412; border: 1px solid #fed7aa;"><i class="fa-solid fa-heart-pulse"></i> TSR</span>`;
       }
-      if (uCat === 'PMI Kab') {
-        return `<span class="level-badge" style="background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5;"><i class="fa-solid fa-building-flag"></i> PMI Kab</span>`;
+      if (uCat === 'Forpis') {
+        return `<span class="level-badge" style="background: #faf5ff; color: #581c87; border: 1px solid #e9d5ff;"><i class="fa-solid fa-people-group"></i> Forpis</span>`;
+      }
+      if (uCat === 'Pengurus PMI' || uCat === 'PMI Kab') {
+        return `<span class="level-badge" style="background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0;"><i class="fa-solid fa-user-tie"></i> Pengurus PMI</span>`;
       }
       return Utils.getLevelBadgeHtml(u.level_category);
     };
 
     const tableRows = filtered.length ? filtered.map(u => {
       const maskedPhone = Utils.maskPhone(u.phone);
-      const icon = Utils.getUnitCategory(u) === 'KSR' ? 'fa-hand-holding-medical' : 
+      const uCat = Utils.getUnitCategory(u);
+      const icon = uCat === 'KSR' ? 'fa-hand-holding-medical' : 
+                   uCat === 'TSR' ? 'fa-heart-pulse' : 
+                   uCat === 'Forpis' ? 'fa-people-group' : 
+                   (uCat === 'Pengurus PMI' || uCat === 'PMI Kab') ? 'fa-user-tie' : 
+                   (uCat.includes('Wira') ? 'fa-graduation-cap' : 'fa-school');
                    Utils.getUnitCategory(u) === 'TSR' ? 'fa-heart-pulse' : 
                    Utils.getUnitCategory(u) === 'PMI Kab' ? 'fa-building-flag' : 'fa-school';
 
@@ -6105,10 +6304,14 @@ const App = {
             </select>
             <select id="filterUnitCategory" class="filter-select" onchange="App.loadUnitParticipants(1)">
               <option value="">Semua Kategori</option>
-              <option value="Peserta">Semua Peserta PMR</option>
-              <option value="PMR Wira">PMR Wira (SMA/SMK/MA)</option>
-              <option value="PMR Madya">PMR Madya (SMP/MTs)</option>
+              <option value="Kontingen PMR Wira">Kontingen PMR Wira</option>
+              <option value="Kontingen PMR Madya">Kontingen PMR Madya</option>
+              <option value="KSR">KSR</option>
+              <option value="TSR">TSR</option>
+              <option value="Forpis">Forpis</option>
+              <option value="Pengurus PMI">Pengurus PMI</option>
               <option value="PMR Mula">PMR Mula (SD/MI)</option>
+              <option value="Peserta">Peserta PMR (Umum)</option>
               <option value="Pendamping">Pendamping / Pembina</option>
               <option value="Panitia">Panitia Pelaksana</option>
               <option value="Peninjau">Peninjau</option>
@@ -6955,10 +7158,14 @@ const App = {
             </div>
             <select id="filterKabCategory" class="filter-select" onchange="App.loadKabupatenParticipants(1)">
               <option value="">Semua Kategori</option>
-              <option value="Peserta">Peserta PMR</option>
-              <option value="PMR Wira">PMR Wira (SMA/SMK/MA)</option>
-              <option value="PMR Madya">PMR Madya (SMP/MTs)</option>
+              <option value="Kontingen PMR Wira">Kontingen PMR Wira</option>
+              <option value="Kontingen PMR Madya">Kontingen PMR Madya</option>
+              <option value="KSR">KSR</option>
+              <option value="TSR">TSR</option>
+              <option value="Forpis">Forpis</option>
+              <option value="Pengurus PMI">Pengurus PMI</option>
               <option value="PMR Mula">PMR Mula (SD/MI)</option>
+              <option value="Peserta">Peserta PMR (Umum)</option>
               <option value="Pendamping">Pendamping / Pembina</option>
               <option value="Panitia">Panitia Pelaksana</option>
               <option value="Peninjau">Peninjau</option>
