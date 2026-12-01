@@ -287,55 +287,164 @@ const App = {
     this.updateHeroRegistrationStatus();
   },
 
+  parseEventCountdownTarget(s = {}) {
+    const rawCustom = (s.event_countdown_date || '').trim();
+    const monthMap = {
+      januari: 0, jan: 0,
+      februari: 1, feb: 1,
+      maret: 2, mar: 2,
+      april: 3, apr: 3,
+      mei: 4, may: 4,
+      juni: 5, jun: 5,
+      juli: 6, jul: 6,
+      agustus: 7, agu: 7, agt: 7, aug: 7,
+      september: 8, sep: 8, sept: 8,
+      oktober: 9, okt: 9, oct: 9,
+      november: 10, nopember: 10, nov: 10, nop: 10,
+      desember: 11, des: 11, dec: 11
+    };
+    const pad = (n) => String(n).padStart(2, '0');
+    const makeWibMs = (y, mIdx, d, h = 7, min = 0, sec = 0) => {
+      return new Date(`${y}-${pad(mIdx + 1)}-${pad(d)}T${pad(h)}:${pad(min)}:${pad(sec)}+07:00`).getTime();
+    };
+
+    let startMs = null;
+    let endMs = null;
+
+    const str = (s.event_dates || '').trim();
+    if (str) {
+      // Cross-month range e.g. "29 November - 2 Desember 2026"
+      const crossMatch = str.match(/(\d{1,2})\s+([a-zA-Z]+)\s*(?:[-–—]|s\.?d\.?)\s*(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})/i);
+      if (crossMatch) {
+        const d1 = parseInt(crossMatch[1], 10);
+        const m1 = monthMap[crossMatch[2].toLowerCase()];
+        const d2 = parseInt(crossMatch[3], 10);
+        const m2 = monthMap[crossMatch[4].toLowerCase()];
+        const yr = parseInt(crossMatch[5], 10);
+        if (m1 !== undefined && m2 !== undefined) {
+          startMs = makeWibMs(yr, m1, d1, 7, 0, 0);
+          endMs = makeWibMs(yr, m2, d2, 23, 59, 59);
+        }
+      } else {
+        // Same-month range or single date e.g. "18–20 Desember 2026" or "18 Desember 2026"
+        const sameMatch = str.match(/(\d{1,2})\s*(?:(?:[-–—]|s\.?d\.?)\s*(\d{1,2}))?\s+([a-zA-Z]+)\s+(\d{4})/i);
+        if (sameMatch) {
+          const d1 = parseInt(sameMatch[1], 10);
+          const d2 = sameMatch[2] ? parseInt(sameMatch[2], 10) : d1;
+          const m = monthMap[sameMatch[3].toLowerCase()];
+          const yr = parseInt(sameMatch[4], 10);
+          if (m !== undefined) {
+            startMs = makeWibMs(yr, m, d1, 7, 0, 0);
+            endMs = makeWibMs(yr, m, d2, 23, 59, 59);
+          }
+        }
+      }
+    }
+
+    if (rawCustom) {
+      const normalized = /[Zz]|[+-]\d{2}:\d{2}$/.test(rawCustom) ? rawCustom : (rawCustom.length === 10 ? `${rawCustom}T07:00:00+07:00` : `${rawCustom}:00+07:00`.replace(/(:00){2}\+/, ':00+'));
+      const customDate = new Date(normalized);
+      if (!isNaN(customDate.getTime())) {
+        startMs = customDate.getTime();
+        if (!endMs || endMs < startMs) {
+          endMs = startMs + (2 * 24 * 60 * 60 * 1000);
+        }
+      }
+    }
+
+    if (!startMs || isNaN(startMs)) return null;
+    return { startMs, endMs: endMs || startMs };
+  },
+
+  getHeroRegistrationState() {
+    const s = this.appSettings || {};
+    const deadlineStr = s.reg_deadline || '2026-11-24T23:59';
+    const deadlineDate = new Date(deadlineStr);
+    const now = new Date();
+    const isOpen = (s.reg_active === '1' || s.reg_active === 1 || s.reg_active === true) && !isNaN(deadlineDate.getTime()) && (now < deadlineDate);
+
+    if (isOpen) {
+      return {
+        isOpen: true,
+        countdownTarget: deadlineDate.getTime(),
+        countdownMode: 'registration',
+        badgeHtml: `
+          <div class="reg-deadline-banner" id="countdownBannerContainer">
+            <span class="live-pulse-dot"></span>
+            <i class="fa-solid fa-clock"></i>
+            <span>Sisa Waktu Pendaftaran: <strong id="cdTimeStr">-- Hari -- Jam -- Mnt -- Detik</strong></span>
+          </div>
+        `,
+        btnsHtml: `
+          <button class="btn btn-primary btn-sm" onclick="App.openRegisterModal()">${Icons.userPlus(14)} Daftar</button>
+          <button class="btn btn-secondary btn-sm" onclick="App.openLoginModal()">${Icons.login(14)} Login</button>
+        `
+      };
+    }
+
+    const eventTarget = this.parseEventCountdownTarget(s);
+    const nowMs = now.getTime();
+    let badgeHtml = '';
+    let countdownTarget = null;
+
+    if (eventTarget && nowMs < eventTarget.startMs) {
+      countdownTarget = eventTarget.startMs;
+      badgeHtml = `
+        <div class="reg-deadline-banner" id="countdownBannerContainer">
+          <span class="live-pulse-dot"></span>
+          <i class="fa-solid fa-hourglass-half"></i>
+          <span>Hitung Mundur Pelaksanaan: <strong id="cdTimeStr">-- Hari -- Jam -- Mnt -- Detik</strong></span>
+        </div>
+      `;
+    } else if (eventTarget && nowMs <= eventTarget.endMs) {
+      badgeHtml = `
+        <div class="reg-deadline-banner" id="countdownBannerContainer" style="background: rgba(220, 252, 231, 0.96); border-color: rgba(22, 163, 74, 0.45); color: #166534;">
+          <span class="live-pulse-dot" style="background: #16a34a;"></span>
+          <i class="fa-solid fa-fire"></i>
+          <span>Pelaksanaan Jumbara Berlangsung (${Utils.escapeHtml(s.event_dates || '')})</span>
+        </div>
+      `;
+    } else {
+      badgeHtml = `
+        <div class="reg-deadline-banner" id="countdownBannerContainer" style="background: rgba(224, 242, 254, 0.96); border-color: rgba(2, 132, 199, 0.4); color: #075985;">
+          <i class="fa-solid fa-calendar-days"></i>
+          <span>Pelaksanaan Jumbara: <strong>${Utils.escapeHtml(s.event_dates || 'Segera Dilaksanakan')}</strong></span>
+        </div>
+      `;
+    }
+
+    return {
+      isOpen: false,
+      countdownTarget,
+      countdownMode: 'event',
+      badgeHtml,
+      btnsHtml: `
+        <button class="btn btn-primary btn-sm" onclick="App.openLoginModal()">${Icons.login(14)} Login</button>
+        <button class="btn btn-secondary btn-sm" onclick="App.scrollToSection('kegiatan', event)"><i class="fa-solid fa-calendar-days"></i> Lihat Agenda</button>
+      `
+    };
+  },
+
   updateHeroRegistrationStatus() {
-    const s = this.appSettings;
     const badgeContainer = document.getElementById('heroDeadlineBadgeContainer');
     const btnsContainer = document.getElementById('heroActionBtns');
     if (!badgeContainer && !btnsContainer) return;
 
-    const deadlineStr = s.reg_deadline || '2026-11-24T23:59';
-    const deadlineDate = new Date(deadlineStr);
-    const now = new Date();
-    const isOpen = (s.reg_active === '1' || s.reg_active === 1 || s.reg_active === true) && (now < deadlineDate);
+    const heroState = this.getHeroRegistrationState();
 
     if (badgeContainer) {
-      if (isOpen) {
-        badgeContainer.innerHTML = `
-          <div class="reg-deadline-banner" id="countdownBannerContainer">
-            <span class="live-pulse-dot"></span>
-            <i class="fa-solid fa-clock"></i>
-            <span>Sisa Waktu Pendaftaran: <strong id="cdTimeStr">-- Hari -- Jam -- Mnt</strong></span>
-          </div>
-        `;
-        this.startCountdownTimer(deadlineStr);
-      } else {
-        if (this.countdownIntervalId) {
-          clearInterval(this.countdownIntervalId);
-          this.countdownIntervalId = null;
-        }
-        const formattedDate = !isNaN(deadlineDate.getTime())
-          ? deadlineDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
-          : deadlineStr;
-        badgeContainer.innerHTML = `
-          <div class="reg-closed-alert">
-            <i class="fa-solid fa-lock"></i>
-            <span>Pendaftaran Mandiri Ditutup (Batas Akhir: ${formattedDate})</span>
-          </div>
-        `;
-      }
+      badgeContainer.innerHTML = heroState.badgeHtml;
     }
 
     if (btnsContainer) {
-      let regBtnHtml = '';
-      if (isOpen) {
-        regBtnHtml = `<button class="btn btn-primary btn-sm" onclick="App.openRegisterModal()">${Icons.userPlus(14)} Daftar</button>`;
-      } else {
-        regBtnHtml = `<button class="btn btn-secondary btn-sm" disabled style="opacity: 0.6; cursor: not-allowed;"><i class="fa-solid fa-lock"></i> Ditutup</button>`;
-      }
-      btnsContainer.innerHTML = `
-        ${regBtnHtml}
-        <button class="btn btn-secondary btn-sm" onclick="App.openLoginModal()">${Icons.login(14)} Login</button>
-      `;
+      btnsContainer.innerHTML = heroState.btnsHtml;
+    }
+
+    if (heroState.countdownTarget) {
+      this.startCountdownTimer(heroState.countdownTarget, heroState.countdownMode);
+    } else if (this.countdownIntervalId) {
+      clearInterval(this.countdownIntervalId);
+      this.countdownIntervalId = null;
     }
   },
 
@@ -739,39 +848,7 @@ const App = {
       ];
     }
 
-    // Deadline & Registration Active Check
-    const deadlineStr = s.reg_deadline || '2026-10-14T23:59';
-    const deadlineDate = new Date(deadlineStr);
-    const now = new Date();
-    const isOpen = (s.reg_active === '1' || s.reg_active === 1 || s.reg_active === true) && (now < deadlineDate);
-
-    let deadlineBadgeHtml = '';
-    let regBtnHtml = '';
-
-    if (isOpen) {
-      deadlineBadgeHtml = `
-        <div class="reg-deadline-banner" id="countdownBannerContainer">
-          <span class="live-pulse-dot"></span>
-          <i class="fa-solid fa-clock"></i>
-          <span>Sisa Waktu Pendaftaran: <strong id="cdTimeStr">-- Hari -- Jam -- Mnt</strong></span>
-        </div>
-      `;
-
-      regBtnHtml = `
-        <button class="btn btn-primary btn-sm" onclick="App.openRegisterModal()">${Icons.userPlus(14)} Daftar</button>
-      `;
-    } else {
-      deadlineBadgeHtml = `
-        <div class="reg-closed-alert">
-          <i class="fa-solid fa-lock"></i>
-          <span>Pendaftaran Mandiri Ditutup (Batas Akhir: ${deadlineDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })})</span>
-        </div>
-      `;
-
-      regBtnHtml = `
-        <button class="btn btn-secondary btn-sm" disabled style="opacity: 0.6; cursor: not-allowed;"><i class="fa-solid fa-lock"></i> Ditutup</button>
-      `;
-    }
+    const heroState = this.getHeroRegistrationState();
 
     const slidesHtml = heroImgs.map((imgUrl, idx) => `
       <div class="jumbotron-bg-slide ${idx === 0 ? 'active' : ''}" style="background-image: url('${imgUrl}');"></div>
@@ -789,14 +866,13 @@ const App = {
         <div class="jumbotron-overlay"></div>
         <div class="jumbotron-content">
           <div class="jumbotron-inner-box">
-            <div>${deadlineBadgeHtml}</div>
+            <div id="heroDeadlineBadgeContainer">${heroState.badgeHtml}</div>
 
             <h2 class="jumbotron-title" id="jumbotronTitle">${Utils.escapeHtml(s.jumbotron_title || 'JUMBARA XII PMR PMI KABUPATEN PEMALANG')}</h2>
             <p class="jumbotron-subtitle" id="jumbotronSubtitle">${Utils.escapeHtml(s.jumbotron_subtitle || 'Ajang Jumpa Bakti Gembira Palang Merah Remaja - Cerdas, Ceria, Bersahabat')}</p>
             
-            <div class="hero-btns">
-              ${regBtnHtml}
-              <button class="btn btn-secondary btn-sm" onclick="App.openLoginModal()">${Icons.login(14)} Login</button>
+            <div class="hero-btns" id="heroActionBtns">
+              ${heroState.btnsHtml}
             </div>
           </div>
         </div>
@@ -1146,8 +1222,11 @@ const App = {
 
     this.loadPublicData();
     this.setupScrollSpy();
-    if (isOpen) {
-      this.startCountdownTimer(deadlineStr);
+    if (heroState.countdownTarget) {
+      this.startCountdownTimer(heroState.countdownTarget, heroState.countdownMode);
+    } else if (this.countdownIntervalId) {
+      clearInterval(this.countdownIntervalId);
+      this.countdownIntervalId = null;
     }
     setTimeout(() => {
       this.startJumbotronCarousel();
@@ -1203,23 +1282,23 @@ const App = {
     }
   },
 
-  startCountdownTimer(deadlineStr) {
+  startCountdownTimer(targetInput, mode = 'registration') {
     if (this.countdownIntervalId) clearInterval(this.countdownIntervalId);
 
-    const updateTimer = () => {
-      const deadline = new Date(deadlineStr).getTime();
-      const now = new Date().getTime();
-      const diff = deadline - now;
+    const targetMs = typeof targetInput === 'number' ? targetInput : new Date(targetInput).getTime();
+    if (!targetMs || isNaN(targetMs)) return;
 
-      const bannerContainer = document.getElementById('countdownBannerContainer');
+    const updateTimer = () => {
+      const now = new Date().getTime();
+      const diff = targetMs - now;
       const timeEl = document.getElementById('cdTimeStr');
 
       if (diff <= 0) {
-        if (bannerContainer) {
-          bannerContainer.className = 'reg-closed-alert';
-          bannerContainer.innerHTML = '<i class="fa-solid fa-lock"></i> Pendaftaran Mandiri Resmi DITUTUP';
+        if (this.countdownIntervalId) {
+          clearInterval(this.countdownIntervalId);
+          this.countdownIntervalId = null;
         }
-        if (this.countdownIntervalId) clearInterval(this.countdownIntervalId);
+        this.updateHeroRegistrationStatus();
         return;
       }
 
@@ -10684,6 +10763,7 @@ const App = {
     if (!Array.isArray(heroImgs)) heroImgs = ['frontend/images/hero.jpg'];
 
     const deadlineVal = s.reg_deadline || '2026-10-14T23:59';
+    const eventCountdownVal = s.event_countdown_date || '';
     const activeVal = (s.reg_active === '1' || s.reg_active === 1 || s.reg_active === true) ? '1' : '0';
 
     container.innerHTML = `
@@ -10745,7 +10825,13 @@ const App = {
             <div class="form-group">
               <label class="form-label">Batas Akhir Waktu & Tanggal Pendaftaran *</label>
               <input type="datetime-local" id="setRegDeadline" value="${deadlineVal}">
-              <span class="form-help">Jika waktu saat ini melewati tanggal ini, tombol pendaftaran otomatis ditutup.</span>
+              <span class="form-help">Setelah melewati batas waktu atau status ditutup, tampilan beranda otomatis berganti ke hitungan mundur pelaksanaan.</span>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Target Hitung Mundur Pelaksanaan (Opsional)</label>
+              <input type="datetime-local" id="setEventCountdownDate" value="${Utils.escapeHtml(eventCountdownVal)}">
+              <span class="form-help">Kosongkan untuk membaca otomatis dari <strong>Tanggal Pelaksanaan Kegiatan</strong> (contoh: 18–20 Desember 2026).</span>
             </div>
           </div>
         </div>
@@ -11316,6 +11402,7 @@ const App = {
       jumbotron_subtitle: document.getElementById('setJumbotronSubtitle').value.trim(),
       reg_deadline: document.getElementById('setRegDeadline').value,
       reg_active: document.getElementById('setRegActive').value,
+      event_countdown_date: document.getElementById('setEventCountdownDate')?.value || '',
       smtp_enabled: document.getElementById('setSmtpEnabled')?.value || '0',
       smtp_host: document.getElementById('setSmtpHost')?.value.trim() || '',
       smtp_port: document.getElementById('setSmtpPort')?.value.trim() || '587',
