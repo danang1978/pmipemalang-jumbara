@@ -75,8 +75,9 @@ const App = {
     this.renderView();
 
     // Sinkronkan pengaturan dan common data secara asinkron di latar belakang
+    this.settingsLoadedPromise = this.loadSettings();
     Promise.all([
-      this.loadSettings(),
+      this.settingsLoadedPromise,
       this.loadCommonData()
     ]).catch(err => console.warn('Background sync warning:', err));
   },
@@ -189,6 +190,7 @@ const App = {
           localStorage.setItem('jumbara_cached_settings', JSON.stringify(this.appSettings));
         } catch (e) {}
       }
+      this.settingsLoaded = true;
       this.applySettingsToDOM();
     } catch (e) {
       console.warn('Failed loading dynamic settings from DB:', e);
@@ -285,6 +287,26 @@ const App = {
 
     // 4. Dynamic Hero Registration Badge & Action Buttons Update
     this.updateHeroRegistrationStatus();
+
+    // 5. Re-render loaded mobile ID cards so they match latest DB template & slider layout
+    if (this.currentParticipantCardData) {
+      const pContainer = document.getElementById('pesertaMobileIDCardContainer');
+      if (pContainer && pContainer.dataset.loaded === 'true') {
+        pContainer.innerHTML = `
+          <div class="mobile-idcard-viewport" style="display: flex; justify-content: center; width: 100%;">
+            ${this.generateIDCardHtml(this.currentParticipantCardData)}
+          </div>
+        `;
+      }
+      const pjContainer = document.getElementById('peninjauMobileIDCardContainer');
+      if (pjContainer && pjContainer.dataset.loaded === 'true') {
+        pjContainer.innerHTML = `
+          <div class="mobile-idcard-viewport" style="display: flex; justify-content: center; width: 100%;">
+            ${this.generateIDCardHtml(this.currentParticipantCardData)}
+          </div>
+        `;
+      }
+    }
   },
 
   parseEventCountdownTarget(s = {}) {
@@ -3101,6 +3123,9 @@ const App = {
     `;
 
     try {
+      if (!this.settingsLoaded && this.settingsLoadedPromise) {
+        await this.settingsLoadedPromise;
+      }
       const profile = await API.getParticipantMe();
       const cardData = await API.getParticipantIDCard(profile.id);
       this.currentParticipantCardData = cardData;
@@ -3123,6 +3148,9 @@ const App = {
 
   async printCurrentParticipantIDCard() {
     try {
+      if (!this.settingsLoaded && this.settingsLoadedPromise) {
+        await this.settingsLoadedPromise;
+      }
       if (!this.currentParticipantCardData || !this.currentParticipantCardData.id) {
         if (typeof Utils !== 'undefined' && Utils.showToast) {
           Utils.showToast('Menyiapkan kartu peserta...', 'info');
@@ -3150,6 +3178,9 @@ const App = {
 
   async downloadCurrentParticipantIDCardImage() {
     try {
+      if (!this.settingsLoaded && this.settingsLoadedPromise) {
+        await this.settingsLoadedPromise;
+      }
       if (!this.currentParticipantCardData || !this.currentParticipantCardData.id) {
         if (typeof Utils !== 'undefined' && Utils.showToast) {
           Utils.showToast('Menyiapkan kartu peserta...', 'info');
@@ -3274,6 +3305,9 @@ const App = {
     `;
 
     try {
+      if (!this.settingsLoaded && this.settingsLoadedPromise) {
+        await this.settingsLoadedPromise;
+      }
       const profile = await API.getParticipantMe();
       const events = await API.getEvents().catch(() => []);
 
@@ -4281,6 +4315,9 @@ const App = {
     `;
 
     try {
+      if (!this.settingsLoaded && this.settingsLoadedPromise) {
+        await this.settingsLoadedPromise;
+      }
       const profile = await API.getParticipantMe();
       const cardData = await API.getParticipantIDCard(profile.id);
       this.currentParticipantCardData = cardData;
@@ -4317,6 +4354,9 @@ const App = {
     `;
 
     try {
+      if (!this.settingsLoaded && this.settingsLoadedPromise) {
+        await this.settingsLoadedPromise;
+      }
       const profile = await API.getParticipantMe();
       const events = await API.getEvents().catch(() => []);
 
@@ -13831,6 +13871,9 @@ const App = {
 
   async openEditProfileModal() {
     try {
+      if (!this.settingsLoaded && this.settingsLoadedPromise) {
+        await this.settingsLoadedPromise;
+      }
       const profile = await API.getParticipantMe();
       document.getElementById('editProfileFullName').value = profile.full_name || '';
       document.getElementById('editProfileNisn').value = profile.nisn || '';

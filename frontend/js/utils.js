@@ -448,14 +448,14 @@ const Utils = {
     }
   },
 
-  // Download Complete Official ID Card as high-resolution PNG image (Desain 100% Resmi Sesuai ID Card Cetak)
+  // Download Complete Official ID Card as high-resolution PNG image (Desain 100% Resmi Sesuai ID Card Cetak & Preview)
   downloadCompleteIDCardBadge(cardData, filename) {
     if (!cardData) return;
     const code = String(cardData.code || cardData.registration_code || 'JMB-2026-0001');
     const name = String(cardData.full_name || 'Peserta Jumbara').trim();
     const unit = String(cardData.unit_name || 'PMI KABUPATEN PEMALANG').trim();
-    const level = String(cardData.level || cardData.registration_type || 'Peserta').trim();
-    const photoUrl = cardData.photo_url || null;
+    const fallbackAvatarUrl = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
+    const photoUrl = cardData.photo_url || fallbackAvatarUrl;
 
     const s = {
       ...(typeof App !== 'undefined' ? (App.appSettings || {}) : {}),
@@ -470,6 +470,29 @@ const Utils = {
     const appLogoUrl = s.app_logo || (typeof App !== 'undefined' && App.appSettings?.app_logo) || 'uploads/logo_1791009905.jpg';
     const eventLogoUrl = s.event_logo || (typeof App !== 'undefined' && App.appSettings?.event_logo) || 'frontend/images/logo-jumbara-xii.png';
     const templateBgUrl = s.idcard_template || null;
+
+    // Layout & Typography Config (100% matching App.generateIDCardHtml)
+    const catY1x = parseInt(s.idcard_cat_y ?? 138, 10);
+    const photoX1x = parseInt(s.idcard_photo_x ?? 0, 10);
+    const photoY1x = parseInt(s.idcard_photo_y ?? 0, 10);
+    const photoW1x = parseInt(s.idcard_photo_w ?? 110, 10);
+    const photoH1x = parseInt(s.idcard_photo_h ?? 145, 10);
+    const nameY1x = parseInt(s.idcard_name_y ?? 0, 10);
+    const baseNameSize1x = parseInt(s.idcard_name_size ?? 17, 10);
+    const unitY1x = parseInt(s.idcard_unit_y ?? 0, 10);
+    const baseUnitSize1x = parseInt(s.idcard_unit_size ?? 13, 10);
+    const qrX1x = parseInt(s.idcard_qr_x ?? 0, 10);
+    const qrY1x = parseInt(s.idcard_qr_y ?? 0, 10);
+    const qrSize1x = Math.max(parseInt(s.idcard_qr_size ?? 95, 10), 90);
+
+    let calcNameSize1x = baseNameSize1x;
+    if (name.length > 35) calcNameSize1x = Math.max(10.5, Math.round(baseNameSize1x * 0.68));
+    else if (name.length > 25) calcNameSize1x = Math.max(12, Math.round(baseNameSize1x * 0.78));
+    else if (name.length > 18) calcNameSize1x = Math.max(13.5, Math.round(baseNameSize1x * 0.88));
+
+    let calcUnitSize1x = baseUnitSize1x;
+    if (unit.length > 35) calcUnitSize1x = Math.max(9.5, Math.round(baseUnitSize1x * 0.75));
+    else if (unit.length > 24) calcUnitSize1x = Math.max(11, Math.round(baseUnitSize1x * 0.85));
 
     let categoryTitle = (cardData.registration_type && cardData.registration_type !== 'Peserta') ? cardData.registration_type : 'PESERTA';
     if (categoryTitle.toUpperCase() === 'TAMU') {
@@ -525,476 +548,497 @@ const Utils = {
         const img = new Image();
         img.crossOrigin = 'anonymous';
         img.onload = () => resolve(img);
-        img.onerror = () => {
-          // Retry without crossOrigin jika server static tidak mengirim CORS header
-          const fallbackImg = new Image();
-          fallbackImg.onload = () => resolve(fallbackImg);
-          fallbackImg.onerror = () => resolve(null);
-          fallbackImg.src = src;
+        img.onerror = async () => {
+          try {
+            const resp = await fetch(src, { mode: 'cors' });
+            if (resp.ok) {
+              const blob = await resp.blob();
+              const objUrl = URL.createObjectURL(blob);
+              const blobImg = new Image();
+              blobImg.onload = () => {
+                URL.revokeObjectURL(objUrl);
+                resolve(blobImg);
+              };
+              blobImg.onerror = () => {
+                URL.revokeObjectURL(objUrl);
+                resolve(null);
+              };
+              blobImg.src = objUrl;
+              return;
+            }
+          } catch (e) {}
+          resolve(null);
         };
         img.src = src;
       });
     };
 
     Promise.all([
-      getQRDataUrl(),
-      loadImg(photoUrl),
+      getQRDataUrl().then(qrSrc => loadImg(qrSrc).then(img => img || loadImg(this.getQRCodeUrl(code, 450)))),
+      loadImg(photoUrl).then(img => (img || photoUrl === fallbackAvatarUrl) ? img : loadImg(fallbackAvatarUrl)),
       loadImg(appLogoUrl),
       loadImg(eventLogoUrl),
       loadImg(templateBgUrl)
-    ]).then(([qrDataUrl, photoImg, appLogoImg, eventLogoImg, templateImg]) => {
-      const qrImg = new Image();
-      qrImg.crossOrigin = 'anonymous';
-      qrImg.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = 700;
-        canvas.height = 1040;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
+    ]).then(([qrImg, photoImg, appLogoImg, eventLogoImg, templateImg]) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 700;
+      canvas.height = 1040;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
 
-        // Helper: rounded rectangle
-        const roundRect = (c, x, y, w, h, r, fill, stroke) => {
-          c.beginPath();
-          c.moveTo(x + r, y);
-          c.lineTo(x + w - r, y);
-          c.quadraticCurveTo(x + w, y, x + w, y + r);
-          c.lineTo(x + w, y + h - r);
-          c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-          c.lineTo(x + r, y + h);
-          c.quadraticCurveTo(x, y + h, x, y + h - r);
-          c.lineTo(x, y + r);
-          c.quadraticCurveTo(x, y, x + r, y);
-          c.closePath();
-          if (fill) c.fill();
-          if (stroke) c.stroke();
-        };
+      const SCALE = 2; // 350x520 DOM -> 700x1040 Canvas
 
-        // Helper: wrap text into up to maxLines without overflowing
-        const wrapTextLines = (c, text, maxWidth, maxLines = 2) => {
-          if (!text) return [];
-          const words = text.trim().split(/\s+/);
-          const lines = [];
-          let currentLine = '';
+      const roundRect = (c, x, y, w, h, r, fill, stroke) => {
+        c.beginPath();
+        c.moveTo(x + r, y);
+        c.lineTo(x + w - r, y);
+        c.quadraticCurveTo(x + w, y, x + w, y + r);
+        c.lineTo(x + w, y + h - r);
+        c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        c.lineTo(x + r, y + h);
+        c.quadraticCurveTo(x, y + h, x, y + h - r);
+        c.lineTo(x, y + r);
+        c.quadraticCurveTo(x, y, x + r, y);
+        c.closePath();
+        if (fill) c.fill();
+        if (stroke) c.stroke();
+      };
 
-          for (let i = 0; i < words.length; i++) {
-            const word = words[i];
-            const testLine = currentLine ? `${currentLine} ${word}` : word;
-            if (c.measureText(testLine).width <= maxWidth) {
-              currentLine = testLine;
-            } else {
-              if (currentLine) lines.push(currentLine);
-              currentLine = word;
-              if (lines.length === maxLines - 1) {
-                const rest = words.slice(i).join(' ');
-                lines.push(rest);
-                currentLine = '';
-                break;
-              }
-            }
-          }
-          if (currentLine && lines.length < maxLines) {
-            lines.push(currentLine);
-          }
-
-          return lines.map(line => {
-            let str = line;
-            while (c.measureText(str).width > maxWidth && str.length > 3) {
-              str = str.slice(0, -1);
-            }
-            return str;
-          });
-        };
-
-        // Clip whole card with rounded corners (radius 16px)
-        ctx.save();
-        roundRect(ctx, 0, 0, 700, 1040, 16, false, false);
-        ctx.clip();
-
-        if (templateImg) {
-          // --- MODE TEMPLATE KUSTOM ---
-          ctx.drawImage(templateImg, 0, 0, 700, 1040);
-
-          const catY = (parseInt(s.idcard_cat_y ?? 138, 10)) * 2;
-          const photoX = (parseInt(s.idcard_photo_x ?? 0, 10)) * 2 + 34;
-          const photoY = (parseInt(s.idcard_photo_y ?? 0, 10)) * 2 + 350;
-          const photoW = (parseInt(s.idcard_photo_w ?? 110, 10)) * 2;
-          const photoH = (parseInt(s.idcard_photo_h ?? 145, 10)) * 2;
-          const nameY = (parseInt(s.idcard_name_y ?? 0, 10)) * 2;
-          const unitY = (parseInt(s.idcard_unit_y ?? 0, 10)) * 2;
-          const qrX = (parseInt(s.idcard_qr_x ?? 0, 10)) * 2;
-          const qrY = (parseInt(s.idcard_qr_y ?? 0, 10)) * 2;
-          const qrSize = Math.max((parseInt(s.idcard_qr_size ?? 95, 10)) * 2, 190);
-
-          // Yellow / Category Band
-          ctx.fillStyle = catBg;
-          ctx.fillRect(0, catY, 700, 68);
-          ctx.textAlign = 'center';
-          ctx.fillStyle = catTextColor;
-          ctx.font = '900 36px Outfit, "Plus Jakarta Sans", sans-serif';
-          ctx.fillText(categoryTitle.toUpperCase(), 350, catY + 48);
-
-          // Photo 3x4
-          ctx.fillStyle = '#f8fafc';
-          roundRect(ctx, photoX, photoY, photoW, photoH, 8, true, false);
-          if (photoImg) {
-            ctx.save();
-            roundRect(ctx, photoX, photoY, photoW, photoH, 8, false, false);
-            ctx.clip();
-            const imgRatio = photoImg.width / photoImg.height;
-            const targetRatio = photoW / photoH;
-            let sw, sh, sx, sy;
-            if (imgRatio > targetRatio) {
-              sh = photoImg.height;
-              sw = photoImg.height * targetRatio;
-              sx = (photoImg.width - sw) / 2;
-              sy = 0;
-            } else {
-              sw = photoImg.width;
-              sh = photoImg.width / targetRatio;
-              sx = 0;
-              sy = (photoImg.height - sh) / 2;
-            }
-            ctx.drawImage(photoImg, sx, sy, sw, sh, photoX, photoY, photoW, photoH);
-            ctx.restore();
-          }
-          ctx.strokeStyle = '#cbd5e1';
-          ctx.lineWidth = 3;
-          roundRect(ctx, photoX, photoY, photoW, photoH, 8, false, true);
-
-          // Name, Unit, QR Code on right
-          const colX = photoX + photoW + 30;
-          const colW = 700 - colX - 34;
-          const rightEdge = colX + colW;
-
-          let nameFontSize = 32;
-          if (name.length > 35) nameFontSize = 21;
-          else if (name.length > 25) nameFontSize = 25;
-          ctx.textAlign = 'left';
-          ctx.fillStyle = '#0f172a';
-          ctx.font = `800 ${nameFontSize}px Outfit, "Plus Jakarta Sans", sans-serif`;
-          const nameLines = wrapTextLines(ctx, name, colW, 2);
-          const nameStartY = photoY + 30 + nameY;
-          nameLines.forEach((l, i) => ctx.fillText(l, colX, nameStartY + i * (nameFontSize * 1.2)));
-          const nameLineY = nameStartY + (nameLines.length - 1) * (nameFontSize * 1.2) + 10;
-          ctx.fillStyle = '#cbd5e1';
-          ctx.fillRect(colX, nameLineY, colW, 2);
-          ctx.textAlign = 'right';
-          ctx.fillStyle = '#94a3b8';
-          ctx.font = 'italic 600 13px "Plus Jakarta Sans", sans-serif';
-          ctx.fillText('Nama / Name', rightEdge, nameLineY + 16);
-
-          let unitFontSize = 24;
-          if (unit.length > 35) unitFontSize = 18;
-          ctx.textAlign = 'left';
-          ctx.fillStyle = '#0f172a';
-          ctx.font = `700 ${unitFontSize}px Outfit, "Plus Jakarta Sans", sans-serif`;
-          const unitLines = wrapTextLines(ctx, unit, colW, 2);
-          const unitStartY = nameLineY + 44 + unitY;
-          unitLines.forEach((l, i) => ctx.fillText(l, colX, unitStartY + i * (unitFontSize * 1.2)));
-          const unitLineY = unitStartY + (unitLines.length - 1) * (unitFontSize * 1.2) + 10;
-          ctx.fillStyle = '#cbd5e1';
-          ctx.fillRect(colX, unitLineY, colW, 2);
-          ctx.textAlign = 'right';
-          ctx.fillStyle = '#94a3b8';
-          ctx.font = 'italic 600 13px "Plus Jakarta Sans", sans-serif';
-          ctx.fillText('Asal / Unit / Kontingen', rightEdge, unitLineY + 16);
-
-          // QR Code
-          const qrActualX = colX + qrX;
-          const qrActualY = unitLineY + 24 + qrY;
-          ctx.fillStyle = '#ffffff';
-          roundRect(ctx, qrActualX, qrActualY, qrSize, qrSize, 8, true, false);
-          ctx.drawImage(qrImg, qrActualX + 4, qrActualY + 4, qrSize - 8, qrSize - 8);
-
+      const drawImageCover = (c, img, dx, dy, dw, dh) => {
+        const imgRatio = img.width / img.height;
+        const targetRatio = dw / dh;
+        let sw, sh, sx, sy;
+        if (imgRatio > targetRatio) {
+          sh = img.height;
+          sw = img.height * targetRatio;
+          sx = (img.width - sw) / 2;
+          sy = 0;
         } else {
-          // --- MODE STANDAR RESMI PMI (JUMBARA OFFICIAL DESIGN) ---
-          // 1. White Background
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, 700, 1040);
+          sw = img.width;
+          sh = img.width / targetRatio;
+          sx = 0;
+          sy = (img.height - sh) / 2;
+        }
+        c.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+      };
 
-          // 2. Top Header (Height 130px)
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, 700, 130);
-          ctx.fillStyle = '#f1f5f9';
-          ctx.fillRect(0, 128, 700, 2);
+      const wrapTextLines = (c, text, maxWidth, maxLines = 2) => {
+        if (!text) return [];
+        const words = text.trim().split(/\s+/);
+        const lines = [];
+        let currentLine = '';
 
-          // Event Logo (Left)
-          if (eventLogoImg) {
-            const maxLogoDim = 76;
-            const ratio = eventLogoImg.width / eventLogoImg.height;
-            let lw = maxLogoDim, lh = maxLogoDim;
-            if (ratio > 1) lh = maxLogoDim / ratio;
-            else lw = maxLogoDim * ratio;
-            ctx.drawImage(eventLogoImg, 24 + (maxLogoDim - lw) / 2, 26 + (maxLogoDim - lh) / 2, lw, lh);
+        for (let i = 0; i < words.length; i++) {
+          const word = words[i];
+          const testLine = currentLine ? `${currentLine} ${word}` : word;
+          if (c.measureText(testLine).width <= maxWidth) {
+            currentLine = testLine;
           } else {
-            ctx.fillStyle = '#ea580c';
-            ctx.beginPath();
-            ctx.arc(62, 64, 28, 0, Math.PI * 2);
-            ctx.fill();
-          }
-
-          // Event Title & Subtitle
-          ctx.textAlign = 'left';
-          ctx.fillStyle = '#0f172a';
-          ctx.font = '800 24px Outfit, "Plus Jakarta Sans", sans-serif';
-          ctx.fillText(eventTitle, 114, 62);
-
-          ctx.fillStyle = '#475569';
-          ctx.font = '600 17px Outfit, "Plus Jakarta Sans", sans-serif';
-          ctx.fillText(eventSubtitle, 114, 90);
-
-          // PMI Logo (Right)
-          if (appLogoImg) {
-            const maxPmiDim = 68;
-            const ratio = appLogoImg.width / appLogoImg.height;
-            let pw = maxPmiDim, ph = maxPmiDim;
-            if (ratio > 1) ph = maxPmiDim / ratio;
-            else pw = maxPmiDim * ratio;
-            ctx.drawImage(appLogoImg, 490 + (maxPmiDim - pw) / 2, 31 + (maxPmiDim - ph) / 2, pw, ph);
-          } else {
-            ctx.fillStyle = '#dc2626';
-            ctx.fillRect(510, 40, 28, 50);
-            ctx.fillRect(499, 51, 50, 28);
-          }
-
-          // PMI Text (Right)
-          ctx.textAlign = 'left';
-          ctx.fillStyle = '#0f172a';
-          ctx.font = '800 16px Outfit, "Plus Jakarta Sans", sans-serif';
-          ctx.fillText('PALANG', 572, 54);
-          ctx.fillText('MERAH', 572, 74);
-          ctx.fillText('INDONESIA', 572, 94);
-
-          // 3. Category Band (Yellow/Color Bar at y: 130, height: 68px)
-          ctx.fillStyle = catBg;
-          ctx.fillRect(0, 130, 700, 68);
-
-          ctx.fillStyle = 'rgba(0,0,0,0.08)';
-          ctx.fillRect(0, 196, 700, 2);
-
-          ctx.textAlign = 'center';
-          ctx.fillStyle = catTextColor;
-          ctx.font = '900 36px Outfit, "Plus Jakarta Sans", sans-serif';
-          ctx.fillText(categoryTitle.toUpperCase(), 350, 178);
-
-          // 4. Body Content
-          // Left Column: Pas Foto 3x4 (x: 34, y: 228, w: 220, h: 290)
-          const photoX = 34;
-          const photoY = 228;
-          const photoW = 220;
-          const photoH = 290;
-
-          ctx.fillStyle = '#f8fafc';
-          roundRect(ctx, photoX, photoY, photoW, photoH, 8, true, false);
-
-          if (photoImg) {
-            ctx.save();
-            roundRect(ctx, photoX, photoY, photoW, photoH, 8, false, false);
-            ctx.clip();
-            const imgRatio = photoImg.width / photoImg.height;
-            const targetRatio = photoW / photoH;
-            let sw, sh, sx, sy;
-            if (imgRatio > targetRatio) {
-              sh = photoImg.height;
-              sw = photoImg.height * targetRatio;
-              sx = (photoImg.width - sw) / 2;
-              sy = 0;
-            } else {
-              sw = photoImg.width;
-              sh = photoImg.width / targetRatio;
-              sx = 0;
-              sy = (photoImg.height - sh) / 2;
+            if (currentLine) lines.push(currentLine);
+            currentLine = word;
+            if (lines.length === maxLines - 1) {
+              const rest = words.slice(i).join(' ');
+              lines.push(rest);
+              currentLine = '';
+              break;
             }
-            ctx.drawImage(photoImg, sx, sy, sw, sh, photoX, photoY, photoW, photoH);
-            ctx.restore();
-          } else {
-            ctx.fillStyle = '#cbd5e1';
-            ctx.beginPath();
-            ctx.arc(photoX + photoW / 2, photoY + 110, 48, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.beginPath();
-            ctx.arc(photoX + photoW / 2, photoY + 260, 100, 0, Math.PI * 2);
-            ctx.fill();
           }
-
-          ctx.strokeStyle = '#cbd5e1';
-          ctx.lineWidth = 3;
-          roundRect(ctx, photoX, photoY, photoW, photoH, 8, false, true);
-
-          // Right Column: Detail Peserta & QR Code
-          const colX = 280;
-          const colW = 386;
-          const rightEdge = colX + colW; // 666
-
-          // Nama Field
-          let nameFontSize = 32;
-          if (name.length > 35) nameFontSize = 21;
-          else if (name.length > 25) nameFontSize = 25;
-          else if (name.length > 18) nameFontSize = 28;
-
-          ctx.textAlign = 'left';
-          ctx.fillStyle = '#0f172a';
-          ctx.font = `800 ${nameFontSize}px Outfit, "Plus Jakarta Sans", sans-serif`;
-
-          const nameLines = wrapTextLines(ctx, name, colW, 2);
-          const nameStartY = 258;
-          const nameLineH = nameFontSize * 1.18;
-          nameLines.forEach((lineText, idx) => {
-            ctx.fillText(lineText, colX, nameStartY + idx * nameLineH);
-          });
-
-          const nameUnderlineY = nameStartY + (nameLines.length - 1) * nameLineH + 10;
-          ctx.fillStyle = '#cbd5e1';
-          ctx.fillRect(colX, nameUnderlineY, colW, 2);
-
-          ctx.textAlign = 'right';
-          ctx.fillStyle = '#94a3b8';
-          ctx.font = 'italic 600 13px "Plus Jakarta Sans", sans-serif';
-          ctx.fillText('Nama / Name', rightEdge, nameUnderlineY + 16);
-
-          // Unit / Kontingen Field
-          let unitFontSize = 24;
-          if (unit.length > 35) unitFontSize = 18;
-          else if (unit.length > 24) unitFontSize = 21;
-
-          ctx.textAlign = 'left';
-          ctx.fillStyle = '#0f172a';
-          ctx.font = `700 ${unitFontSize}px Outfit, "Plus Jakarta Sans", sans-serif`;
-
-          const unitLines = wrapTextLines(ctx, unit, colW, 2);
-          const unitStartY = nameUnderlineY + 44;
-          const unitLineH = unitFontSize * 1.2;
-          unitLines.forEach((lineText, idx) => {
-            ctx.fillText(lineText, colX, unitStartY + idx * unitLineH);
-          });
-
-          const unitUnderlineY = unitStartY + (unitLines.length - 1) * unitLineH + 10;
-          ctx.fillStyle = '#cbd5e1';
-          ctx.fillRect(colX, unitUnderlineY, colW, 2);
-
-          ctx.textAlign = 'right';
-          ctx.fillStyle = '#94a3b8';
-          ctx.font = 'italic 600 13px "Plus Jakarta Sans", sans-serif';
-          ctx.fillText('Kontingen / Unit', rightEdge, unitUnderlineY + 16);
-
-          // QR Code Container
-          const qrBoxSize = 200;
-          const qrBoxX = colX;
-          const qrBoxY = 530;
-
-          ctx.fillStyle = '#ffffff';
-          roundRect(ctx, qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 8, true, false);
-          ctx.strokeStyle = '#e2e8f0';
-          ctx.lineWidth = 1.5;
-          roundRect(ctx, qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 8, false, true);
-
-          if (qrImg) {
-            ctx.imageSmoothingEnabled = false;
-            ctx.drawImage(qrImg, qrBoxX + 6, qrBoxY + 6, qrBoxSize - 12, qrBoxSize - 12);
-          }
-
-          // Date & Location
-          ctx.textAlign = 'right';
-          ctx.fillStyle = '#334155';
-          ctx.font = 'italic 700 16px "Plus Jakarta Sans", sans-serif';
-          ctx.fillText(eventDate, rightEdge, qrBoxY + qrBoxSize - 8);
-
-          // 5. Footer Section (y: 890 to 1040, height: 150px)
-          const stripY = 890;
-          const stripH = 10;
-          const stripW = 700 / 4;
-          ctx.fillStyle = '#dc2626'; ctx.fillRect(0, stripY, stripW, stripH);
-          ctx.fillStyle = '#ef4444'; ctx.fillRect(stripW, stripY, stripW, stripH);
-          ctx.fillStyle = '#f87171'; ctx.fillRect(stripW * 2, stripY, stripW, stripH);
-          ctx.fillStyle = '#fca5a5'; ctx.fillRect(stripW * 3, stripY, stripW, stripH);
-
-          const footerGrad = ctx.createLinearGradient(0, 900, 0, 1040);
-          footerGrad.addColorStop(0, '#f8fafc');
-          footerGrad.addColorStop(1, '#f1f5f9');
-          ctx.fillStyle = footerGrad;
-          ctx.fillRect(0, 900, 700, 140);
-
-          // Candi Silhouette
-          ctx.save();
-          ctx.fillStyle = '#cbd5e1';
-          ctx.globalAlpha = 0.6;
-          ctx.beginPath();
-          ctx.moveTo(0, 1040); ctx.lineTo(0, 1024); ctx.lineTo(30, 1016); ctx.lineTo(70, 1020);
-          ctx.lineTo(100, 1004); ctx.lineTo(130, 1016); ctx.lineTo(160, 996); ctx.lineTo(190, 1020);
-          ctx.lineTo(220, 1008); ctx.lineTo(260, 1024); ctx.lineTo(320, 1020); ctx.lineTo(320, 1040);
-          ctx.closePath();
-          ctx.fill();
-
-          ctx.fillStyle = '#334155';
-          ctx.globalAlpha = 0.25;
-          ctx.beginPath();
-          ctx.moveTo(20, 1040); ctx.lineTo(20, 996); ctx.lineTo(28, 990); ctx.lineTo(32, 970); ctx.lineTo(36, 990); ctx.lineTo(44, 996); ctx.lineTo(44, 1040);
-          ctx.moveTo(52, 1040); ctx.lineTo(52, 976); ctx.lineTo(60, 964); ctx.lineTo(64, 936); ctx.lineTo(68, 964); ctx.lineTo(76, 976); ctx.lineTo(76, 1040);
-          ctx.moveTo(84, 1040); ctx.lineTo(84, 990); ctx.lineTo(92, 980); ctx.lineTo(96, 956); ctx.lineTo(100, 980); ctx.lineTo(108, 990); ctx.lineTo(108, 1040);
-          ctx.fill();
-          ctx.restore();
-
-          // Motto / Hashtag
-          ctx.textAlign = 'left';
-          ctx.fillStyle = '#0f172a';
-          ctx.font = '900 24px Outfit, "Plus Jakarta Sans", sans-serif';
-          ctx.fillText(eventMotto, 34, 1014);
-
-          // 3 Mascots
-          const drawMascot = (mx, my, color, type) => {
-            ctx.save();
-            ctx.fillStyle = color;
-            ctx.beginPath();
-            ctx.arc(mx, my, 22, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.arc(mx, my, 22, 0, Math.PI * 2);
-            ctx.stroke();
-
-            ctx.fillStyle = '#ffffff';
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 2;
-            if (type === 1) {
-              ctx.beginPath();
-              ctx.arc(mx, my - 5, 5, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.beginPath();
-              ctx.arc(mx, my + 9, 8, Math.PI, 0);
-              ctx.stroke();
-            } else if (type === 2) {
-              ctx.fillRect(mx - 2, my - 8, 4, 16);
-              ctx.fillRect(mx - 8, my - 2, 16, 4);
-            } else {
-              ctx.beginPath();
-              for (let i = 0; i < 5; i++) {
-                const a = (i * 4 * Math.PI) / 5 - Math.PI / 2;
-                const r = 8;
-                const px = mx + Math.cos(a) * r;
-                const py = my + Math.sin(a) * r;
-                if (i === 0) ctx.moveTo(px, py);
-                else ctx.lineTo(px, py);
-              }
-              ctx.closePath();
-              ctx.fill();
-            }
-            ctx.restore();
-          };
-
-          drawMascot(570, 998, '#15803d', 1);
-          drawMascot(610, 998, '#dc2626', 2);
-          drawMascot(650, 998, '#0284c7', 3);
+        }
+        if (currentLine && lines.length < maxLines) {
+          lines.push(currentLine);
         }
 
-        ctx.restore(); // restore clip
+        return lines.map(line => {
+          let str = line;
+          while (c.measureText(str).width > maxWidth && str.length > 3) {
+            str = str.slice(0, -1);
+          }
+          return str;
+        });
+      };
 
-        // Outer border stroke
+      const drawPhotoBox = (px, py, pw, ph) => {
+        ctx.fillStyle = '#f8fafc';
+        roundRect(ctx, px, py, pw, ph, 4 * SCALE, true, false);
+        if (photoImg) {
+          ctx.save();
+          roundRect(ctx, px, py, pw, ph, 4 * SCALE, false, false);
+          ctx.clip();
+          drawImageCover(ctx, photoImg, px, py, pw, ph);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = '#cbd5e1';
+          ctx.beginPath();
+          ctx.arc(px + pw / 2, py + ph * 0.38, pw * 0.22, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(px + pw / 2, py + ph * 0.9, pw * 0.45, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.strokeStyle = '#cbd5e1';
-        ctx.lineWidth = 2;
-        roundRect(ctx, 1, 1, 698, 1038, 16, false, true);
+        ctx.lineWidth = 1.5 * SCALE;
+        roundRect(ctx, px, py, pw, ph, 4 * SCALE, false, true);
+      };
 
-        // Export to Blob & Trigger Download
+      const drawQRCodeBox = (qx, qy, qSize) => {
+        ctx.fillStyle = '#ffffff';
+        roundRect(ctx, qx, qy, qSize, qSize, 4 * SCALE, true, false);
+        if (qrImg) {
+          const prevSmooth = ctx.imageSmoothingEnabled;
+          ctx.imageSmoothingEnabled = false;
+          const padPx = 2 * SCALE;
+          ctx.drawImage(qrImg, qx + padPx, qy + padPx, qSize - padPx * 2, qSize - padPx * 2);
+          ctx.imageSmoothingEnabled = prevSmooth;
+        }
+      };
+
+      const drawFieldGroup = (lines, x, yTop, w, fontSizePx, fontWeight, labelText, labelColor) => {
+        const lineH = fontSizePx * 1.15;
+        const textH = Math.max(1, lines.length) * lineH;
+
+        ctx.save();
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = '#0f172a';
+        ctx.font = `${fontWeight} ${fontSizePx}px Outfit, "Plus Jakarta Sans", sans-serif`;
+        lines.forEach((lineText, idx) => {
+          ctx.fillText(lineText, x, yTop + idx * lineH);
+        });
+
+        const underlineY = yTop + textH + 3 * SCALE;
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(x, underlineY, w, 1 * SCALE);
+
+        const labelY = underlineY + 1 * SCALE + 2 * SCALE;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = labelColor;
+        ctx.font = `italic 600 ${9.6 * SCALE}px "Plus Jakarta Sans", sans-serif`;
+        ctx.fillText(labelText, x + w, labelY);
+        ctx.restore();
+      };
+
+      const measureFieldBoxH = (linesCount, fontSizePx) => {
+        const lineH = fontSizePx * 1.15;
+        const textH = Math.max(1, linesCount) * lineH;
+        // textH + marginTop(3) + underline(1) + marginBottom(2) + label(9.6)
+        return textH + (3 + 1 + 2 + 9.6) * SCALE;
+      };
+
+      // Clip whole card with rounded corners (border-radius: 8px * 2 = 16px)
+      ctx.save();
+      roundRect(ctx, 0, 0, 700, 1040, 8 * SCALE, false, false);
+      ctx.clip();
+
+      const upperName = name.toUpperCase();
+      const upperUnit = unit.toUpperCase();
+      const nameFontPx = calcNameSize1x * SCALE;
+      const unitFontPx = calcUnitSize1x * SCALE;
+      const qrSizePx = qrSize1x * SCALE;
+
+      if (templateImg) {
+        // --- MODE TEMPLATE KUSTOM (Identik 100% dengan CSS .pmi-template-card.has-custom-template) ---
+        drawImageCover(ctx, templateImg, 0, 0, 700, 1040);
+
+        // 1. Category Band Bar (position: absolute; top: catY; height: 34px)
+        const catTopPx = catY1x * SCALE;
+        const catHeightPx = 34 * SCALE;
+        ctx.fillStyle = catBg;
+        ctx.fillRect(0, catTopPx, 700, catHeightPx);
+        ctx.fillStyle = 'rgba(0,0,0,0.1)';
+        ctx.fillRect(0, catTopPx + catHeightPx - 2, 700, 2);
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = catTextColor;
+        ctx.font = `900 ${20 * SCALE}px Outfit, "Plus Jakarta Sans", sans-serif`;
+        if ('letterSpacing' in ctx) ctx.letterSpacing = `${2 * SCALE}px`;
+        ctx.fillText(categoryTitle.toUpperCase(), 350, catTopPx + catHeightPx / 2);
+        ctx.restore();
+
+        // 2. Overlay Body (.pmi-custom-template-overlay: margin: 175px 6px 0 6px; padding: 0.5rem 0.85rem; gap: 0.85rem)
+        const overlayLeftPx = (6 + 13.6) * SCALE; // 39.2px
+        const overlayTopPx = (175 + 8) * SCALE;   // 366px
+        const overlayRightPx = 700 - (6 + 13.6) * SCALE; // 660.8px
+        const gapPx = 13.6 * SCALE; // 27.2px
+
+        // Photo 3x4 (transform: translate(photoX, photoY) tidak menggeser kolom detail)
+        const drawPhotoX = overlayLeftPx + photoX1x * SCALE;
+        const drawPhotoY = overlayTopPx + photoY1x * SCALE;
+        const drawPhotoW = photoW1x * SCALE;
+        const drawPhotoH = photoH1x * SCALE;
+        drawPhotoBox(drawPhotoX, drawPhotoY, drawPhotoW, drawPhotoH);
+
+        // Detail Column (.pmi-photo-column lebar tetap 110px + gap 13.6px)
+        const colX = overlayLeftPx + (110 * SCALE) + gapPx; // 286.4px
+        const colW = overlayRightPx - colX;                 // 374.4px
+
+        ctx.font = `800 ${nameFontPx}px Outfit, "Plus Jakarta Sans", sans-serif`;
+        const nameLines = wrapTextLines(ctx, upperName, colW, 2);
+
+        ctx.font = `700 ${unitFontPx}px Outfit, "Plus Jakarta Sans", sans-serif`;
+        const unitLines = wrapTextLines(ctx, upperUnit, colW, 2);
+
+        const fieldMarginBottomPx = 6.4 * SCALE; // 0.4rem * 2
+        const qrMarginTopPx = 6 * SCALE;         // .pmi-qrcode-only-box margin-top: 6px
+
+        const c1BoxH = measureFieldBoxH(nameLines.length, nameFontPx);
+        const c2BoxH = measureFieldBoxH(unitLines.length, unitFontPx);
+        const naturalColH = c1BoxH + fieldMarginBottomPx + c2BoxH + fieldMarginBottomPx + qrMarginTopPx + qrSizePx;
+        const colContainerH = Math.max(drawPhotoH + (3 * SCALE), naturalColH);
+        const extraSpaceBetween = Math.max(0, (colContainerH - naturalColH) / 2);
+
+        // Flow positions (independen sebelum CSS transform: translateY)
+        const c1FlowTop = overlayTopPx;
+        const c2FlowTop = c1FlowTop + c1BoxH + fieldMarginBottomPx + extraSpaceBetween;
+        const c3FlowTop = c2FlowTop + c2BoxH + fieldMarginBottomPx + qrMarginTopPx + extraSpaceBetween;
+
+        // Render Child 1 (Nama) dengan transform: translateY(nameY)
+        drawFieldGroup(nameLines, colX, c1FlowTop + nameY1x * SCALE, colW, nameFontPx, '800', 'Nama / Name', '#334155');
+
+        // Render Child 2 (Asal/Unit) dengan transform: translateY(unitY) — tidak mendorong QR Code!
+        drawFieldGroup(unitLines, colX, c2FlowTop + unitY1x * SCALE, colW, unitFontPx, '700', 'Asal / Unit / Kontingen', '#334155');
+
+        // Render Child 3 (QR Code) dengan transform: translate(qrX, qrY)
+        const qrActualX = colX + qrX1x * SCALE;
+        const qrActualY = c3FlowTop + qrY1x * SCALE;
+        drawQRCodeBox(qrActualX, qrActualY, qrSizePx);
+
+      } else {
+        // --- MODE STANDAR RESMI PMI (Identik 100% dengan .pmi-template-card standar) ---
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, 700, 1040);
+
+        // 1. Top Header (Height 65px * 2 = 130px)
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, 700, 130);
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fillRect(0, 128, 700, 2);
+
+        // Event Logo (Left)
+        if (eventLogoImg) {
+          const maxLogoDim = 76;
+          const ratio = eventLogoImg.width / eventLogoImg.height;
+          let lw = maxLogoDim, lh = maxLogoDim;
+          if (ratio > 1) lh = maxLogoDim / ratio;
+          else lw = maxLogoDim * ratio;
+          ctx.drawImage(eventLogoImg, 24 + (maxLogoDim - lw) / 2, 26 + (maxLogoDim - lh) / 2, lw, lh);
+        } else {
+          ctx.fillStyle = '#ea580c';
+          ctx.beginPath();
+          ctx.arc(62, 64, 28, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Event Title & Subtitle
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '800 23px Outfit, "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(eventTitle.toUpperCase(), 114, 60);
+
+        ctx.fillStyle = '#475569';
+        ctx.font = '600 18px Outfit, "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(eventSubtitle.toUpperCase(), 114, 86);
+
+        // PMI Logo (Right)
+        if (appLogoImg) {
+          const maxPmiDim = 64;
+          const ratio = appLogoImg.width / appLogoImg.height;
+          let pw = maxPmiDim, ph = maxPmiDim;
+          if (ratio > 1) ph = maxPmiDim / ratio;
+          else pw = maxPmiDim * ratio;
+          ctx.drawImage(appLogoImg, 495 + (maxPmiDim - pw) / 2, 33 + (maxPmiDim - ph) / 2, pw, ph);
+        } else {
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(512, 40, 28, 50);
+          ctx.fillRect(501, 51, 50, 28);
+        }
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '800 18px Outfit, "Plus Jakarta Sans", sans-serif';
+        ctx.fillText('PALANG', 572, 52);
+        ctx.fillText('MERAH', 572, 72);
+        ctx.fillText('INDONESIA', 572, 92);
+
+        // 2. Category Band (y: 130, height: 68px)
+        ctx.fillStyle = catBg;
+        ctx.fillRect(0, 130, 700, 68);
+        ctx.fillStyle = 'rgba(0,0,0,0.1)';
+        ctx.fillRect(0, 196, 700, 2);
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = catTextColor;
+        ctx.font = `900 ${20 * SCALE}px Outfit, "Plus Jakarta Sans", sans-serif`;
+        if ('letterSpacing' in ctx) ctx.letterSpacing = `${2 * SCALE}px`;
+        ctx.fillText(categoryTitle.toUpperCase(), 350, 164);
+        ctx.restore();
+
+        // 3. Body Content (y: 198 to 890; padding: 0.85rem 0.85rem 0.4rem 0.85rem)
+        const bodyPadX = 13.6 * SCALE; // 27.2px
+        const bodyTopY = 198 + (13.6 * SCALE); // 225.2px
+        const bodyBottomY = 890 - (6.4 * SCALE); // 877.2px
+        const gapPx = 13.6 * SCALE;
+
+        const drawPhotoX = bodyPadX + photoX1x * SCALE;
+        const drawPhotoY = bodyTopY + photoY1x * SCALE;
+        const drawPhotoW = photoW1x * SCALE;
+        const drawPhotoH = photoH1x * SCALE;
+        drawPhotoBox(drawPhotoX, drawPhotoY, drawPhotoW, drawPhotoH);
+
+        const colX = bodyPadX + (110 * SCALE) + gapPx;
+        const colW = (700 - bodyPadX) - colX;
+
+        ctx.font = `800 ${nameFontPx}px Outfit, "Plus Jakarta Sans", sans-serif`;
+        const nameLines = wrapTextLines(ctx, upperName, colW, 2);
+
+        ctx.font = `700 ${unitFontPx}px Outfit, "Plus Jakarta Sans", sans-serif`;
+        const unitLines = wrapTextLines(ctx, upperUnit, colW, 2);
+
+        const fieldMarginBottomPx = 6.4 * SCALE;
+        const c1BoxH = measureFieldBoxH(nameLines.length, nameFontPx);
+        const c2BoxH = measureFieldBoxH(unitLines.length, unitFontPx);
+        const dateH = 22;
+        const dateMarginTop = 8;
+
+        // Date at bottom of detail column, QR with margin-top: auto right above Date
+        const dateY = bodyBottomY - dateH;
+        const qrFlowTop = Math.max(
+          bodyTopY + c1BoxH + fieldMarginBottomPx + c2BoxH + fieldMarginBottomPx + 8,
+          dateY - dateMarginTop - qrSizePx
+        );
+        const extraBetweenNameAndUnit = Math.max(0, (qrFlowTop - (bodyTopY + c1BoxH + fieldMarginBottomPx + c2BoxH + fieldMarginBottomPx)) / 2);
+
+        const c1FlowTop = bodyTopY;
+        const c2FlowTop = c1FlowTop + c1BoxH + fieldMarginBottomPx + extraBetweenNameAndUnit;
+
+        drawFieldGroup(nameLines, colX, c1FlowTop + nameY1x * SCALE, colW, nameFontPx, '800', 'Nama / Name', '#94a3b8');
+        drawFieldGroup(unitLines, colX, c2FlowTop + unitY1x * SCALE, colW, unitFontPx, '700', 'Kontingen / Unit', '#94a3b8');
+
+        // QR Code
+        const qrActualX = colX + qrX1x * SCALE;
+        const qrActualY = qrFlowTop + qrY1x * SCALE;
+        drawQRCodeBox(qrActualX, qrActualY, qrSizePx);
+
+        // Date & Location
+        ctx.save();
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = '#334155';
+        ctx.font = `italic 700 ${9.92 * SCALE}px "Plus Jakarta Sans", sans-serif`;
+        ctx.fillText(eventDate, colX + colW, dateY);
+        ctx.restore();
+
+        // 4. Footer Section (y: 890 to 1040, height: 150px)
+        const stripY = 890;
+        const stripH = 10;
+        const stripW = 700 / 4;
+        ctx.fillStyle = '#dc2626'; ctx.fillRect(0, stripY, stripW, stripH);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(stripW, stripY, stripW, stripH);
+        ctx.fillStyle = '#f87171'; ctx.fillRect(stripW * 2, stripY, stripW, stripH);
+        ctx.fillStyle = '#fca5a5'; ctx.fillRect(stripW * 3, stripY, stripW, stripH);
+
+        const footerGrad = ctx.createLinearGradient(0, 900, 0, 1040);
+        footerGrad.addColorStop(0, '#f8fafc');
+        footerGrad.addColorStop(1, '#f1f5f9');
+        ctx.fillStyle = footerGrad;
+        ctx.fillRect(0, 900, 700, 140);
+
+        // Candi Silhouette
+        ctx.save();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.globalAlpha = 0.6;
+        ctx.beginPath();
+        ctx.moveTo(0, 1040); ctx.lineTo(0, 1024); ctx.lineTo(30, 1016); ctx.lineTo(70, 1020);
+        ctx.lineTo(100, 1004); ctx.lineTo(130, 1016); ctx.lineTo(160, 996); ctx.lineTo(190, 1020);
+        ctx.lineTo(220, 1008); ctx.lineTo(260, 1024); ctx.lineTo(320, 1020); ctx.lineTo(320, 1040);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#334155';
+        ctx.globalAlpha = 0.25;
+        ctx.beginPath();
+        ctx.moveTo(20, 1040); ctx.lineTo(20, 996); ctx.lineTo(28, 990); ctx.lineTo(32, 970); ctx.lineTo(36, 990); ctx.lineTo(44, 996); ctx.lineTo(44, 1040);
+        ctx.moveTo(52, 1040); ctx.lineTo(52, 976); ctx.lineTo(60, 964); ctx.lineTo(64, 936); ctx.lineTo(68, 964); ctx.lineTo(76, 976); ctx.lineTo(76, 1040);
+        ctx.moveTo(84, 1040); ctx.lineTo(84, 990); ctx.lineTo(92, 980); ctx.lineTo(96, 956); ctx.lineTo(100, 980); ctx.lineTo(108, 990); ctx.lineTo(108, 1040);
+        ctx.fill();
+        ctx.restore();
+
+        // Motto / Hashtag
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '900 25px Outfit, "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(eventMotto, 24, 1016);
+
+        // 4 Mascots matching DOM
+        const drawMascot = (mx, my, color, type) => {
+          ctx.save();
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(mx, my, 24, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(mx, my, 24, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.5;
+          if (type === 1) {
+            ctx.beginPath();
+            ctx.arc(mx, my - 5, 5, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(mx, my + 10, 9, Math.PI, 0);
+            ctx.stroke();
+          } else if (type === 2) {
+            ctx.fillRect(mx - 2, my - 9, 4, 18);
+            ctx.fillRect(mx - 9, my - 2, 18, 4);
+          } else if (type === 3) {
+            ctx.beginPath();
+            for (let i = 0; i < 5; i++) {
+              const a = (i * 4 * Math.PI) / 5 - Math.PI / 2;
+              const r = 9;
+              const px = mx + Math.cos(a) * r;
+              const py = my + Math.sin(a) * r;
+              if (i === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.stroke();
+          } else {
+            ctx.beginPath();
+            ctx.arc(mx - 4, my - 3, 5, Math.PI, 0);
+            ctx.arc(mx + 4, my - 3, 5, Math.PI, 0);
+            ctx.lineTo(mx, my + 9);
+            ctx.closePath();
+            ctx.stroke();
+          }
+          ctx.restore();
+        };
+
+        drawMascot(540, 1002, '#15803d', 1);
+        drawMascot(578, 1002, '#dc2626', 2);
+        drawMascot(616, 1002, '#eab308', 3);
+        drawMascot(654, 1002, '#1e40af', 4);
+      }
+
+      ctx.restore(); // restore clip
+
+      // Outer border stroke
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      roundRect(ctx, 1, 1, 698, 1038, 16, false, true);
+
+      // Export to Blob & Trigger Download
+      try {
         if (typeof canvas.toBlob === 'function') {
           canvas.toBlob((blob) => {
             if (blob) {
@@ -1008,8 +1052,10 @@ const Utils = {
         } else {
           triggerDownload(canvas.toDataURL('image/png', 1.0));
         }
-      };
-      qrImg.src = qrDataUrl;
+      } catch (exportErr) {
+        console.error('Canvas export error:', exportErr);
+        this.downloadQRCode(code, fname);
+      }
     }).catch((err) => {
       console.error('Error generating complete ID Card:', err);
       this.downloadQRCode(code, fname);
