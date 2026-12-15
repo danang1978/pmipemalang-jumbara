@@ -27,7 +27,7 @@ if ($method === 'GET' && $action === 'me') {
     $stmt->execute([$user['id'], $user['email'] ?? '', $user['username'] ?? '']);
     $part = $stmt->fetch();
     if (!$part) {
-        $prefix = ($user['role'] === 'peninjau') ? 'PNJ-2026-' : (($user['role'] === 'pendamping') ? 'PDP-2026-' : (($user['role'] === 'panitia') ? 'PNT-2026-' : 'JMB-2026-'));
+        $prefix = ($user['role'] === 'peninjau') ? 'PNJ-2026-' : (($user['role'] === 'pendamping') ? 'PDP-2026-' : (($user['role'] === 'panitia') ? 'PNT-2026-' : (in_array($user['role'], ['juri', 'penilai']) ? 'JRI-2026-' : 'JMB-2026-')));
         $code = $prefix . str_pad($user['id'], 4, '0', STR_PAD_LEFT);
         $qrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=" . urlencode($code);
         jsonResponse([
@@ -35,12 +35,12 @@ if ($method === 'GET' && $action === 'me') {
             'code' => $code,
             'user_id' => $user['id'],
             'full_name' => $user['full_name'] ?? $user['username'],
-            'registration_type' => ucfirst($user['role']),
+            'registration_type' => in_array($user['role'], ['juri', 'penilai']) ? 'Juri' : ucfirst($user['role']),
             'registration_code' => $code,
-            'level' => ($user['role'] === 'peninjau' ? 'Peninjau' : ($user['role'] === 'pendamping' ? 'Pendamping' : ($user['role'] === 'panitia' ? 'Panitia Pelaksana' : 'Umum'))),
+            'level' => ($user['role'] === 'peninjau' ? 'Peninjau' : ($user['role'] === 'pendamping' ? 'Pendamping' : ($user['role'] === 'panitia' ? 'Panitia Pelaksana' : (in_array($user['role'], ['juri', 'penilai']) ? 'Dewan Juri' : 'Umum')))),
             'status' => 'verified_kabupaten',
             'sub_categories' => [],
-            'unit_name' => $user['unit_name'] ?? ($user['role'] === 'peninjau' ? 'Peninjau PMI Kabupaten' : ($user['role'] === 'pendamping' ? 'Pendamping Kontingen' : ($user['role'] === 'panitia' ? 'Panitia Pelaksana Jumbara PMI' : 'Kontingen PMI'))),
+            'unit_name' => $user['unit_name'] ?? ($user['role'] === 'peninjau' ? 'Peninjau PMI Kabupaten' : ($user['role'] === 'pendamping' ? 'Pendamping Kontingen' : ($user['role'] === 'panitia' ? 'Panitia Pelaksana Jumbara PMI' : (in_array($user['role'], ['juri', 'penilai']) ? 'Dewan Juri Jumbara PMI' : 'Kontingen PMI')))),
             'qr_code_base64' => $qrUrl,
             'photo_url' => $user['photo_url'] ?? null
         ]);
@@ -67,17 +67,17 @@ if ($method === 'GET' && $action === 'idcard') {
         }
     }
     if (!$id) {
-        $prefix = ($user['role'] === 'peninjau') ? 'PNJ-2026-' : (($user['role'] === 'pendamping') ? 'PDP-2026-' : (($user['role'] === 'panitia') ? 'PNT-2026-' : 'JMB-2026-'));
+        $prefix = ($user['role'] === 'peninjau') ? 'PNJ-2026-' : (($user['role'] === 'pendamping') ? 'PDP-2026-' : (($user['role'] === 'panitia') ? 'PNT-2026-' : (in_array($user['role'], ['juri', 'penilai']) ? 'JRI-2026-' : 'JMB-2026-')));
         $code = $prefix . str_pad($user['id'], 4, '0', STR_PAD_LEFT);
         $qrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=" . urlencode($code);
-        $level = ($user['role'] === 'peninjau' ? 'Peninjau' : ($user['role'] === 'pendamping' ? 'Pendamping' : ($user['role'] === 'panitia' ? 'Panitia Pelaksana' : 'Umum')));
-        $unitName = $user['unit_name'] ?? ($user['role'] === 'peninjau' ? 'Peninjau PMI Kabupaten' : ($user['role'] === 'pendamping' ? 'Pendamping Kontingen' : ($user['role'] === 'panitia' ? 'Panitia Pelaksana Jumbara PMI' : 'Kontingen PMI')));
+        $level = ($user['role'] === 'peninjau' ? 'Peninjau' : ($user['role'] === 'pendamping' ? 'Pendamping' : ($user['role'] === 'panitia' ? 'Panitia Pelaksana' : (in_array($user['role'], ['juri', 'penilai']) ? 'Dewan Juri' : 'Umum'))));
+        $unitName = $user['unit_name'] ?? ($user['role'] === 'peninjau' ? 'Peninjau PMI Kabupaten' : ($user['role'] === 'pendamping' ? 'Pendamping Kontingen' : ($user['role'] === 'panitia' ? 'Panitia Pelaksana Jumbara PMI' : (in_array($user['role'], ['juri', 'penilai']) ? 'Dewan Juri Jumbara PMI' : 'Kontingen PMI'))));
         jsonResponse([
             'id' => 0,
             'code' => $code,
             'user_id' => $user['id'],
             'full_name' => $user['full_name'] ?? $user['username'],
-            'registration_type' => ucfirst($user['role']),
+            'registration_type' => in_array($user['role'], ['juri', 'penilai']) ? 'Juri' : ucfirst($user['role']),
             'level' => $level,
             'unit_name' => $unitName,
             'status' => 'verified_kabupaten',

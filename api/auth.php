@@ -233,6 +233,13 @@ if ($action === 'register-peserta' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $level = trim($input['level'] ?? $input['unsur'] ?? 'PMR Wira');
     $religion = trim($input['religion'] ?? 'Islam');
 
+    if (!$unitId && in_array($registrationType, ['Juri', 'Tamu Undangan', 'Media'])) {
+        $unitId = (int)$pdo->query("SELECT id FROM units WHERE LOWER(level_category) LIKE '%pmi kab%' OR LOWER(name) LIKE '%pmi kab%' OR LOWER(name) LIKE '%markas%' ORDER BY id ASC LIMIT 1")->fetchColumn();
+        if (!$unitId) {
+            $unitId = (int)$pdo->query("SELECT id FROM units ORDER BY id ASC LIMIT 1")->fetchColumn();
+        }
+    }
+
     if (!$fullName || !$unitId) {
         jsonResponse(['error' => 'Harap lengkapi semua field wajib pendaftaran.'], 400);
     }
@@ -241,6 +248,7 @@ if ($action === 'register-peserta' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $roleMap = [
         'Peserta' => 'peserta',
         'Panitia' => 'panitia',
+        'Juri' => 'juri',
         'Peninjau' => 'peninjau',
         'Pendamping' => 'pendamping',
         'Tamu Undangan' => 'tamu',
@@ -252,6 +260,7 @@ if ($action === 'register-peserta' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $prefixMap = [
         'Peserta' => 'pmr_',
         'Panitia' => 'pnt_',
+        'Juri' => 'juri_',
         'Peninjau' => 'pnj_',
         'Pendamping' => 'pdp_',
         'Tamu Undangan' => 'tmu_',
@@ -396,6 +405,7 @@ if ($action === 'register-peserta' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $codePrefixMap = [
                 'Peserta' => 'JMB-2026-',
                 'Panitia' => 'PNT-2026-',
+                'Juri' => 'JRI-2026-',
                 'Peninjau' => 'PNJ-2026-',
                 'Pendamping' => 'PDP-2026-',
                 'Tamu Undangan' => 'TMU-2026-',
@@ -500,7 +510,7 @@ if ($action === 'register-peserta' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             'name' => $fullName,
             'unit' => $unitName,
             'category' => $registrationType
-        ], $userId, $username, 'peserta');
+        ], $userId, $username, $userRole);
 
         jsonResponse([
             'message' => 'Pendaftaran berhasil dikirim! Akun login Anda telah aktif dengan Kode: ' . $participantCode . '.',

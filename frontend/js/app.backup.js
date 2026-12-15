@@ -6497,6 +6497,7 @@ const App = {
               <option value="Peserta">Peserta PMR (Umum)</option>
               <option value="Pendamping">Pendamping / Pembina</option>
               <option value="Panitia">Panitia Pelaksana</option>
+              <option value="Juri">Juri / Dewan Juri</option>
               <option value="Peninjau">Peninjau</option>
               <option value="Tamu Undangan">Tamu Undangan</option>
               <option value="Media">Media / Pers</option>
@@ -7352,6 +7353,7 @@ const App = {
               <option value="Peserta">Peserta PMR (Umum)</option>
               <option value="Pendamping">Pendamping / Pembina</option>
               <option value="Panitia">Panitia Pelaksana</option>
+              <option value="Juri">Juri / Dewan Juri</option>
               <option value="Peninjau">Peninjau</option>
               <option value="Tamu Undangan">Tamu Undangan</option>
               <option value="Media">Media / Pers</option>
@@ -13976,8 +13978,8 @@ const App = {
       const code = (data && (data.code || data.registration_code)) || (u.participant_code || u.code || (u.username && u.username.startsWith('PNT') ? u.username : ('PNT-2026-' + String(u.id || 1).padStart(4, '0'))));
       const name = (data && data.full_name) || u.full_name || u.username || 'Peserta Jumbara';
       const unit = (data && data.unit_name) || u.unit_name || 'PMI KABUPATEN PEMALANG';
-      const level = (data && (data.level || data.registration_type)) || (u.role === 'panitia' ? 'Panitia Pelaksana' : (u.role === 'admin' ? 'Administrator' : 'Peserta Jumbara'));
-      const regType = (data && data.registration_type) || (level.toLowerCase().includes('panitia') ? 'Panitia' : (level.toLowerCase().includes('peninjau') ? 'Peninjau' : (level.toLowerCase().includes('pendamping') ? 'Pendamping' : 'Peserta')));
+      const level = (data && (data.level || data.registration_type)) || (u.role === 'panitia' ? 'Panitia Pelaksana' : ((u.role === 'juri' || u.role === 'penilai') ? 'Dewan Juri' : (u.role === 'admin' ? 'Administrator' : 'Peserta Jumbara')));
+      const regType = (data && data.registration_type) || (level.toLowerCase().includes('panitia') ? 'Panitia' : ((level.toLowerCase().includes('juri') || level.toLowerCase().includes('penilai')) ? 'Juri' : (level.toLowerCase().includes('peninjau') ? 'Peninjau' : (level.toLowerCase().includes('pendamping') ? 'Pendamping' : 'Peserta'))));
       const photoUrl = (data && data.photo_url) || u.photo_url || null;
       const qrUrl = (data && data.qr_code_base64) || Utils.getQRCodeUrl(code, 400);
 
@@ -15546,6 +15548,9 @@ const App = {
     let catTextColor = '#000000';
     if (categoryTitle.toUpperCase().includes('PANITIA')) {
       catBg = '#0284c7';
+      catTextColor = '#ffffff';
+    } else if (categoryTitle.toUpperCase().includes('JURI') || categoryTitle.toUpperCase().includes('PENILAI')) {
+      catBg = '#4338ca';
       catTextColor = '#ffffff';
     } else if (categoryTitle.toUpperCase().includes('PENINJAU')) {
       catBg = '#059669';
@@ -17482,8 +17487,8 @@ const App = {
       }
     }
 
-    // Tampilkan Unit & Unsur untuk Peserta, Panitia, Peninjau, dan Pendamping
-    const showUnitAndUnsur = (val === 'Peserta' || val === 'Panitia' || val === 'Peninjau' || val === 'Pendamping');
+    // Tampilkan Unit & Unsur untuk Peserta, Panitia, Juri, Peninjau, dan Pendamping
+    const showUnitAndUnsur = (val === 'Peserta' || val === 'Panitia' || val === 'Juri' || val === 'Peninjau' || val === 'Pendamping');
 
     if (levelGroup) {
       levelGroup.style.display = showUnitAndUnsur ? 'block' : 'none';
@@ -17508,6 +17513,15 @@ const App = {
           levelSelect.appendChild(opt);
         }
         levelSelect.value = 'Peninjau';
+      } else if (val === 'Juri') {
+        let opt = Array.from(levelSelect.options).find(o => o.value === 'Juri');
+        if (!opt) {
+          opt = document.createElement('option');
+          opt.value = 'Juri';
+          opt.textContent = 'Dewan Juri / Penilai';
+          levelSelect.appendChild(opt);
+        }
+        levelSelect.value = 'Juri';
       }
     }
 
@@ -17521,6 +17535,8 @@ const App = {
     if (levelLabel) {
       if (val === 'Panitia') {
         levelLabel.textContent = 'Unsur / Jabatan Panitia *';
+      } else if (val === 'Juri') {
+        levelLabel.textContent = 'Unsur / Bidang Penjurian *';
       } else if (val === 'Peninjau') {
         levelLabel.textContent = 'Unsur / Jabatan Peninjau *';
       } else if (val === 'Pendamping') {
@@ -17533,6 +17549,8 @@ const App = {
     if (unitLabel) {
       if (val === 'Panitia') {
         unitLabel.textContent = 'Kontingen / Unit / Instansi Panitia *';
+      } else if (val === 'Juri') {
+        unitLabel.textContent = 'Pangkalan / Unit / Instansi Juri *';
       } else if (val === 'Peninjau') {
         unitLabel.textContent = 'Kontingen / Unit Asal Peninjau *';
       } else if (val === 'Pendamping') {
@@ -17543,7 +17561,7 @@ const App = {
     }
 
     if (nisnLabel) {
-      if (val === 'Panitia' || val === 'Peninjau' || val === 'Pendamping') {
+      if (val === 'Panitia' || val === 'Juri' || val === 'Peninjau' || val === 'Pendamping') {
         nisnLabel.textContent = 'NIK / No. Identitas KTP *';
       } else {
         nisnLabel.textContent = 'NISN / NIK / No. Induk Siswa *';
@@ -17660,7 +17678,7 @@ const App = {
             FORMULIR REGISTRASI MANDIRI JUMBARA PMR 2026
           </h3>
           <p style="font-size: 0.85rem; color: var(--text-muted);">
-            Lengkapi formulir registrasi resmi (Peserta, Panitia, Peninjau, Pendamping, Tamu Undangan, Media). Akun login dibuatkan otomatis oleh sistem.
+            Lengkapi formulir registrasi resmi (Peserta, Pendamping, Panitia, Juri, Peninjau, Tamu Undangan, Media). Akun login dibuatkan otomatis oleh sistem.
           </p>
         </div>
 
@@ -17681,6 +17699,7 @@ const App = {
                   <option value="Peserta">Peserta PMR (Mula / Madya / Wira)</option>
                   <option value="Pendamping">Pembina Pendamping (Madya & Wira)</option>
                   <option value="Panitia">Panitia Pelaksana</option>
+                  <option value="Juri">Juri / Dewan Juri</option>
                   <option value="Peninjau">Peninjau</option>
                   <option value="Tamu Undangan">Tamu Undangan Resmi / VIP</option>
                   <option value="Media">Media / Pers / Publikasi</option>
@@ -17982,7 +18001,7 @@ const App = {
       const unitSelect = document.getElementById('fullRegUnitId');
       const unitVal = unitSelect ? unitSelect.value : '';
 
-      if (regType === 'Peserta' || regType === 'Panitia' || regType === 'Peninjau' || regType === 'Pendamping') {
+      if (regType === 'Peserta' || regType === 'Panitia' || regType === 'Juri' || regType === 'Peninjau' || regType === 'Pendamping') {
         if (!unitVal) {
           if (submitBtn) {
             submitBtn.disabled = false;
@@ -19335,14 +19354,18 @@ const App = {
       const unsurs = await API.getUnsur(unitId);
       select.disabled = false;
 
+      const currentRegType = document.getElementById('fullRegRegistrationType')?.value;
       if (!selectedValue) {
-        const currentRegType = document.getElementById('fullRegRegistrationType')?.value;
         if (currentRegType === 'Pendamping') selectedValue = 'Pendamping';
         else if (currentRegType === 'Peninjau') selectedValue = 'Peninjau';
         else if (currentRegType === 'Panitia') selectedValue = 'Panitia';
+        else if (currentRegType === 'Juri') selectedValue = 'Juri';
       }
 
       let html = '<option value="">-- Pilih Unsur Kontingen / Jabatan --</option>';
+      if (currentRegType === 'Juri' && !unsurs.some(u => (u.name || '').toLowerCase() === 'juri')) {
+        html += `<option value="Juri" ${selectedValue === 'Juri' ? 'selected' : ''}>⚡ Dewan Juri / Penilai (Tanpa Batas)</option>`;
+      }
       unsurs.forEach(u => {
         const isFull = u.is_full;
         const used = u.used_quota || 0;

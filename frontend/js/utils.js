@@ -504,6 +504,8 @@ const Utils = {
     const catUpper = categoryTitle.toUpperCase();
     if (catUpper.includes('PANITIA')) {
       catBg = '#0284c7'; catTextColor = '#ffffff';
+    } else if (catUpper.includes('JURI') || catUpper.includes('PENILAI')) {
+      catBg = '#4338ca'; catTextColor = '#ffffff';
     } else if (catUpper.includes('PENINJAU')) {
       catBg = '#059669'; catTextColor = '#ffffff';
     } else if (catUpper.includes('PENDAMPING')) {
