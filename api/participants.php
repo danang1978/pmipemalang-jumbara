@@ -758,6 +758,19 @@ if (($method === 'POST' || $method === 'PUT') && $action === 'admin_update') {
         jsonResponse(['error' => 'Akses ditolak. Anda hanya dapat mengedit peserta dari unit sekolah Anda sendiri.'], 403);
     }
 
+    $unitId = (int)$part['unit_id'];
+    if ($user['role'] === 'kabupaten' && isset($input['unit_id']) && (int)$input['unit_id'] > 0) {
+        $requestedUnitId = (int)$input['unit_id'];
+        if ($requestedUnitId !== $unitId) {
+            $stmtUnitChk = $pdo->prepare("SELECT id FROM units WHERE id = ?");
+            $stmtUnitChk->execute([$requestedUnitId]);
+            if (!$stmtUnitChk->fetchColumn()) {
+                jsonResponse(['error' => 'Unit / Kontingen tujuan tidak ditemukan.'], 400);
+            }
+            $unitId = $requestedUnitId;
+        }
+    }
+
     $fullName = trim($input['full_name'] ?? $part['full_name']);
     $nisn = trim($input['nisn'] ?? $part['nisn']);
     $registrationType = $input['registration_type'] ?? $part['registration_type'];
@@ -805,6 +818,7 @@ if (($method === 'POST' || $method === 'PUT') && $action === 'admin_update') {
     }
 
     $fields = [
+        'unit_id' => $unitId,
         'full_name' => $fullName,
         'nisn' => $nisn,
         'registration_type' => $registrationType,
@@ -847,15 +861,15 @@ if (($method === 'POST' || $method === 'PUT') && $action === 'admin_update') {
     $stmtUpdate->execute($updateParams);
 
 
-    // Keep users table in sync with participant's contact, name and email
+    // Keep users table in sync with participant's unit, contact, name and email
     if (!empty($part['user_id'])) {
         try {
-            $stmtUpdUser = $pdo->prepare("UPDATE users SET full_name = ?, phone = ?, email = ? WHERE id = ?");
-            $stmtUpdUser->execute([$fullName, $phone ?: null, $email ?: null, $part['user_id']]);
+            $stmtUpdUser = $pdo->prepare("UPDATE users SET unit_id = ?, full_name = ?, phone = ?, email = ? WHERE id = ?");
+            $stmtUpdUser->execute([$unitId, $fullName, $phone ?: null, $email ?: null, $part['user_id']]);
         } catch (PDOException $e) {
             try {
-                $stmtUpdUser = $pdo->prepare("UPDATE users SET email = ? WHERE id = ?");
-                $stmtUpdUser->execute([$email ?: null, $part['user_id']]);
+                $stmtUpdUser = $pdo->prepare("UPDATE users SET unit_id = ?, email = ? WHERE id = ?");
+                $stmtUpdUser->execute([$unitId, $email ?: null, $part['user_id']]);
             } catch (PDOException $e2) {}
         }
     }

@@ -6737,7 +6737,11 @@ const App = {
             <tbody>
               ${participants.map(p => {
         const isNonPeserta = p.registration_type && p.registration_type !== 'Peserta';
-        const badgeCategoryHtml = isNonPeserta ? Utils.getLevelBadgeHtml(p.registration_type) : Utils.getLevelBadgeHtml(p.level);
+        const levelValStr = (p.level || '').trim();
+        const showSubLevel = isNonPeserta && levelValStr && levelValStr.toLowerCase() !== p.registration_type.trim().toLowerCase();
+        const badgeCategoryHtml = isNonPeserta
+          ? `<span style="display: inline-flex; flex-wrap: wrap; gap: 3px; align-items: center;">${Utils.getLevelBadgeHtml(p.registration_type)}${showSubLevel ? Utils.getLevelBadgeHtml(levelValStr) : ''}</span>`
+          : Utils.getLevelBadgeHtml(p.level);
         const escapedName = Utils.escapeHtml(p.full_name || '');
         const photoUrl = p.photo_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
         const subtext = isNonPeserta ? ('Kategori: ' + Utils.escapeHtml(p.registration_type)) : ('NISN: ' + (p.nisn || '-'));
@@ -6792,7 +6796,11 @@ const App = {
         <div class="master-p-mobile-cards" style="padding: 0.75rem;">
           ${participants.map(p => {
         const isNonPeserta = p.registration_type && p.registration_type !== 'Peserta';
-        const badgeCategoryHtml = isNonPeserta ? Utils.getLevelBadgeHtml(p.registration_type) : Utils.getLevelBadgeHtml(p.level);
+        const levelValStr = (p.level || '').trim();
+        const showSubLevel = isNonPeserta && levelValStr && levelValStr.toLowerCase() !== p.registration_type.trim().toLowerCase();
+        const badgeCategoryHtml = isNonPeserta
+          ? `<span style="display: inline-flex; flex-wrap: wrap; gap: 3px; align-items: center;">${Utils.getLevelBadgeHtml(p.registration_type)}${showSubLevel ? Utils.getLevelBadgeHtml(levelValStr) : ''}</span>`
+          : Utils.getLevelBadgeHtml(p.level);
         const escapedName = Utils.escapeHtml(p.full_name || '');
         const photoUrl = p.photo_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
         const isPending = p.status === 'pending_unit';
@@ -7446,7 +7454,7 @@ const App = {
               <option value="Media">Media / Pers</option>
             </select>
             <select id="filterKabUnit" class="filter-select" onchange="App.loadKabupatenParticipants(1)">
-              <option value="">Semua Unit Sekolah</option>
+              <option value="">Semua Unit / Kontingen</option>
               ${unitOptionsHtml}
             </select>
             <select id="filterKabStatus" class="filter-select" onchange="App.loadKabupatenParticipants(1)">
@@ -7536,7 +7544,11 @@ const App = {
             <tbody>
               ${participants.map(p => {
         const isNonPeserta = p.registration_type && p.registration_type !== 'Peserta';
-        const badgeCategoryHtml = isNonPeserta ? Utils.getLevelBadgeHtml(p.registration_type) : Utils.getLevelBadgeHtml(p.level);
+        const levelValStr = (p.level || '').trim();
+        const showSubLevel = isNonPeserta && levelValStr && levelValStr.toLowerCase() !== p.registration_type.trim().toLowerCase();
+        const badgeCategoryHtml = isNonPeserta
+          ? `<span style="display: inline-flex; flex-wrap: wrap; gap: 3px; align-items: center;">${Utils.getLevelBadgeHtml(p.registration_type)}${showSubLevel ? Utils.getLevelBadgeHtml(levelValStr) : ''}</span>`
+          : Utils.getLevelBadgeHtml(p.level);
         const escapedName = Utils.escapeHtml(p.full_name || '');
         const escapedUnit = Utils.escapeHtml(p.unit_name || '-');
         const photoUrl = p.photo_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
@@ -7586,7 +7598,11 @@ const App = {
         <div class="verifikasi-mobile-cards" style="padding: 0.75rem;">
           ${participants.map(p => {
         const isNonPeserta = p.registration_type && p.registration_type !== 'Peserta';
-        const badgeCategoryHtml = isNonPeserta ? Utils.getLevelBadgeHtml(p.registration_type) : Utils.getLevelBadgeHtml(p.level);
+        const levelValStr = (p.level || '').trim();
+        const showSubLevel = isNonPeserta && levelValStr && levelValStr.toLowerCase() !== p.registration_type.trim().toLowerCase();
+        const badgeCategoryHtml = isNonPeserta
+          ? `<span style="display: inline-flex; flex-wrap: wrap; gap: 3px; align-items: center;">${Utils.getLevelBadgeHtml(p.registration_type)}${showSubLevel ? Utils.getLevelBadgeHtml(levelValStr) : ''}</span>`
+          : Utils.getLevelBadgeHtml(p.level);
         const escapedName = Utils.escapeHtml(p.full_name || '');
         const photoUrl = p.photo_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
         return `
@@ -13823,6 +13839,43 @@ const App = {
 
       const isUnitAdmin = this.currentUser && this.currentUser.role === 'unit';
 
+      if (!this.cachedUnits || !this.cachedUnits.length) {
+        this.cachedUnits = await API.getUnits().catch(() => []);
+      }
+
+      const subEl = document.getElementById('adminEditModalSub');
+      if (subEl) {
+        subEl.innerHTML = `Kode: <strong>${Utils.escapeHtml(p.code || '-')}</strong> &bull; Unit: <strong>${Utils.escapeHtml(p.unit_name || '-')}</strong> &mdash; Perbarui informasi biodata, unit/kontingen, status verifikasi, dan berkas resmi.`;
+      }
+
+      const unitEl = document.getElementById('adminEditUnitId');
+      const unitHintEl = document.getElementById('adminEditUnitHint');
+      if (unitEl) {
+        const unitsList = Array.isArray(this.cachedUnits) ? this.cachedUnits : [];
+        unitEl.innerHTML = unitsList.map(u =>
+          `<option value="${u.id}">${Utils.escapeHtml(u.name)}${u.level_category ? ` (${Utils.escapeHtml(u.level_category)})` : ''}</option>`
+        ).join('');
+        const targetUnitId = p.unit_id ? String(p.unit_id) : '';
+        if (targetUnitId && !Array.from(unitEl.options).some(opt => opt.value === targetUnitId)) {
+          const fallbackOpt = document.createElement('option');
+          fallbackOpt.value = targetUnitId;
+          fallbackOpt.textContent = p.unit_name || ('Unit #' + targetUnitId);
+          unitEl.appendChild(fallbackOpt);
+        } else if (!targetUnitId) {
+          const emptyOpt = document.createElement('option');
+          emptyOpt.value = '';
+          emptyOpt.textContent = p.unit_name || '-- Belum Terhubung ke Unit --';
+          unitEl.prepend(emptyOpt);
+        }
+        unitEl.value = targetUnitId;
+        unitEl.disabled = !!isUnitAdmin;
+        if (unitHintEl) {
+          unitHintEl.textContent = isUnitAdmin
+            ? 'Unit asal pendaftar (terkunci pada unit Anda).'
+            : 'Menampilkan unit/kontingen asal pendaftar. Anda dapat memindahkan ke unit yang sesuai jika diperlukan.';
+        }
+      }
+
       const idEl = document.getElementById('adminEditParticipantId');
       if (idEl) idEl.value = p.id;
       const fnEl = document.getElementById('adminEditFullName');
@@ -13992,8 +14045,13 @@ const App = {
         readFileAsBase64(assignmentFile)
       ]);
 
+      const isUnitAdmin = this.currentUser && this.currentUser.role === 'unit';
+      const unitSelectEl = document.getElementById('adminEditUnitId');
+      const selectedUnitId = (!isUnitAdmin && unitSelectEl && unitSelectEl.value) ? Number(unitSelectEl.value) : undefined;
+
       const payload = {
         id: Number(id),
+        ...(selectedUnitId ? { unit_id: selectedUnitId } : {}),
         full_name: document.getElementById('adminEditFullName')?.value.trim(),
         nisn: document.getElementById('adminEditNisn')?.value.trim(),
         class_name: document.getElementById('adminEditClassName')?.value.trim(),

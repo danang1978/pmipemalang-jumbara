@@ -997,7 +997,7 @@ $settings = getAppSettings();
           <h3 class="modal-title" id="adminEditModalTitle" style="display: flex; align-items: center; gap: 0.6rem; font-weight: 800; font-size: 1.15rem; margin: 0; color: var(--secondary);">
             <i class="fa-solid fa-user-pen" style="color: var(--primary);"></i> Edit Data Lengkap & Berkas Peserta
           </h3>
-          <p style="margin: 0.25rem 0 0 0; font-size: 0.78rem; color: #64748b;">Perbarui informasi biodata, status verifikasi, data sekolah, dan unggah ulang berkas resmi.</p>
+          <p id="adminEditModalSub" style="margin: 0.25rem 0 0 0; font-size: 0.78rem; color: #64748b;">Perbarui informasi biodata, unit/kontingen, status verifikasi, data sekolah, dan unggah ulang berkas resmi.</p>
         </div>
         <button class="modal-close" onclick="App.closeModal('adminEditParticipantModal')" aria-label="Tutup Modal">&times;</button>
       </div>
@@ -1005,10 +1005,17 @@ $settings = getAppSettings();
         <input type="hidden" id="adminEditParticipantId" value="">
         <div class="modal-body">
           
-          <!-- SECTION 1: Kategori & Status Verifikasi -->
+          <!-- SECTION 1: Unit Asal, Kategori & Status Verifikasi -->
           <div class="edit-section-card" style="border-top: 3.5px solid var(--primary);">
             <div class="edit-section-header">
-              <i class="fa-solid fa-sliders"></i> Kategori & Status Verifikasi
+              <i class="fa-solid fa-sliders"></i> Unit Asal, Kategori & Status Verifikasi
+            </div>
+            <div class="edit-form-field" style="margin-bottom: 0.85rem;">
+              <label class="edit-form-label"><i class="fa-solid fa-building-flag"></i> Unit / Kontingen Asal</label>
+              <select id="adminEditUnitId" class="edit-form-select" style="font-weight: 600;">
+                <option value="">-- Memuat Daftar Unit --</option>
+              </select>
+              <small id="adminEditUnitHint" style="font-size: 0.72rem; color: #64748b;">Menampilkan asal unit/pangkalan peserta. Admin Kabupaten dapat memindahkan peserta jika salah memilih unit.</small>
             </div>
             <div class="edit-grid-3">
               <div class="edit-form-field">
@@ -1024,11 +1031,16 @@ $settings = getAppSettings();
                 </select>
               </div>
               <div class="edit-form-field">
-                <label class="edit-form-label"><i class="fa-solid fa-layer-group"></i> Tingkat PMR / Jabatan</label>
+                <label class="edit-form-label"><i class="fa-solid fa-layer-group"></i> Tingkat PMR / Jabatan / Unsur</label>
                 <select id="adminEditLevel" class="edit-form-select">
                   <option value="Mula">Mula (SD / MI)</option>
                   <option value="Madya">Madya (SMP / MTs)</option>
                   <option value="Wira">Wira (SMA / SMK / MA)</option>
+                  <option value="Forpis">Forpis (Forum Remaja PMI)</option>
+                  <option value="KSR">KSR (Korps Sukarela)</option>
+                  <option value="TSR">TSR (Tenaga Sukarela)</option>
+                  <option value="Staf PMI">Staf PMI (Pegawai / Markas)</option>
+                  <option value="Pengurus PMI">Pengurus PMI</option>
                   <option value="Kepala Sekolah">Kepala Sekolah</option>
                   <option value="Pembina PMR">Pembina PMR</option>
                   <option value="Pendamping">Pendamping</option>
