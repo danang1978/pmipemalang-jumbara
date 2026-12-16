@@ -3113,22 +3113,25 @@ const App = {
   async loadPesertaMobileIDCard() {
     const container = document.getElementById('pesertaMobileIDCardContainer');
     if (!container) return;
-    if (container.dataset.loaded === 'true') return;
 
-    container.innerHTML = `
-      <div style="text-align: center; padding: 2rem; color: #64748b;">
-        <i class="fa-solid fa-circle-notch fa-spin" style="font-size: 2rem; color: #4f46e5; margin-bottom: 0.75rem;"></i>
-        <p style="font-size: 0.88rem; font-weight: 600;">Menyiapkan Kartu Peserta Digital...</p>
-      </div>
-    `;
+    if (!this.currentParticipantCardData) {
+      container.innerHTML = `
+        <div style="text-align: center; padding: 2rem; color: #64748b;">
+          <i class="fa-solid fa-circle-notch fa-spin" style="font-size: 2rem; color: #4f46e5; margin-bottom: 0.75rem;"></i>
+          <p style="font-size: 0.88rem; font-weight: 600;">Menyiapkan Kartu Peserta Digital...</p>
+        </div>
+      `;
+    }
 
     try {
-      if (!this.settingsLoaded && this.settingsLoadedPromise) {
-        await this.settingsLoadedPromise;
+      // Selalu muat pengaturan terbaru dari database agar template kustom & posisi QR selalu sinkron
+      await this.loadSettings();
+      let cardData = this.currentParticipantCardData;
+      if (!cardData || !cardData.id) {
+        const profile = await API.getParticipantMe();
+        cardData = await API.getParticipantIDCard(profile.id);
+        this.currentParticipantCardData = cardData;
       }
-      const profile = await API.getParticipantMe();
-      const cardData = await API.getParticipantIDCard(profile.id);
-      this.currentParticipantCardData = cardData;
 
       container.innerHTML = `
         <div class="mobile-idcard-viewport" style="display: flex; justify-content: center; width: 100%;">
@@ -3952,7 +3955,7 @@ const App = {
                 </div>
                 
                 <p style="font-size: 0.8rem; color: #64748b; margin-bottom: 0.85rem;">
-                  Kartu identitas resmi peserta Jumbara PMR IX Kabupaten Pemalang tahun 2026.
+                  Kartu identitas resmi peserta ${Utils.escapeHtml(this.appSettings?.app_name || 'Jumbara PMR PMI Kabupaten Pemalang')} tahun 2026.
                 </p>
 
                 <!-- CONTAINER ID CARD DENGAN VIEWPORT KHUSUS MOBILE -->
@@ -7628,10 +7631,21 @@ const App = {
                       <label class="form-label" style="font-size: 0.8rem; font-weight: 700;">File Gambar Template (PNG / JPG):</label>
                       <input type="file" id="idCardTemplateFileInput" accept="image/*" class="form-control" style="font-size: 0.82rem;" onchange="App.previewIDCardTemplateFile(event)">
                       ${s.idcard_template ? `
-                        <button type="button" class="btn btn-outline btn-sm" style="margin-top: 0.4rem; color: #dc2626; border-color: #fca5a5; font-size: 0.75rem;" onclick="App.deleteIDCardTemplate()">
-                          <i class="fa-solid fa-trash-can"></i> Hapus Background Kustom
-                        </button>
-                      ` : ''}
+                        <div style="margin-top: 0.4rem; display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+                          <span style="font-size: 0.72rem; font-weight: 700; color: #15803d; background: #dcfce7; padding: 2px 8px; border-radius: 999px;">
+                            <i class="fa-solid fa-check-circle"></i> Background Kustom Aktif
+                          </span>
+                          <button type="button" class="btn btn-outline btn-sm" style="color: #dc2626; border-color: #fca5a5; font-size: 0.75rem;" onclick="App.deleteIDCardTemplate()">
+                            <i class="fa-solid fa-trash-can"></i> Hapus Background Kustom
+                          </button>
+                        </div>
+                      ` : `
+                        <div style="margin-top: 0.4rem;">
+                          <span style="font-size: 0.72rem; font-weight: 600; color: #64748b;">
+                            <i class="fa-solid fa-circle-info"></i> Menggunakan Desain Standar PMI (belum ada background kustom).
+                          </span>
+                        </div>
+                      `}
                     </div>
                     <div>
                       <label class="form-label" style="font-size: 0.8rem; font-weight: 700;">Judul Utama Event:</label>
@@ -8034,29 +8048,69 @@ const App = {
     }
   },
 
-  previewIDCardTemplateFile(e) {
+  compressTemplateFileToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = reject;
+      reader.onload = () => {
+        const rawDataUrl = reader.result;
+        if (!file.type || !file.type.startsWith('image/') || file.type === 'image/svg+xml') {
+          return resolve(rawDataUrl);
+        }
+        const img = new Image();
+        img.onerror = () => resolve(rawDataUrl);
+        img.onload = () => {
+          const maxDim = 1600;
+          if (file.size <= 900 * 1024 && img.width <= maxDim && img.height <= maxDim) {
+            return resolve(rawDataUrl);
+          }
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return resolve(rawDataUrl);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const outMime = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+          resolve(canvas.toDataURL(outMime, 0.92));
+        };
+        img.src = rawDataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+  },
+
+  async previewIDCardTemplateFile(e) {
     const file = e.target.files[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      this.transientTemplateDataUrl = reader.result;
+    try {
+      this.transientTemplateDataUrl = await this.compressTemplateFileToDataUrl(file);
       this.updateLiveIDCardPreview();
-    };
-    reader.readAsDataURL(file);
+    } catch (err) {
+      Utils.showToast('Gagal membaca file template: ' + err.message, 'error');
+    }
+  },
+
+  syncLocalSettingsCache(settings) {
+    if (settings && Object.keys(settings).length) {
+      this.appSettings = { ...this.appSettings, ...settings };
+      try {
+        localStorage.setItem('jumbara_cached_settings', JSON.stringify(this.appSettings));
+      } catch (e) {}
+      this.settingsLoaded = true;
+      this.applySettingsToDOM();
+    }
   },
 
   async handleSaveIDCardTemplate(e) {
     if (e) e.preventDefault();
     try {
       const fileInput = document.getElementById('idCardTemplateFileInput');
+      let templateDataUrl = this.transientTemplateDataUrl || null;
       if (fileInput && fileInput.files[0]) {
-        const templateDataUrl = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = reject;
-          reader.readAsDataURL(fileInput.files[0]);
-        });
-
+        templateDataUrl = await this.compressTemplateFileToDataUrl(fileInput.files[0]);
+      }
+      if (templateDataUrl && templateDataUrl.startsWith('data:')) {
         const uploadRes = await API.uploadSettingFile('idcard_template', templateDataUrl);
         Utils.showToast(uploadRes.message, 'success');
       }
@@ -8077,7 +8131,7 @@ const App = {
       const unitSize = document.getElementById('sliderUnitSize')?.value || '13';
       const qrX = document.getElementById('sliderQrX')?.value || '0';
       const qrY = document.getElementById('sliderQrY')?.value || '0';
-      const qrSize = document.getElementById('sliderQrSize')?.value || '55';
+      const qrSize = document.getElementById('sliderQrSize')?.value || '95';
       const paperSize = document.getElementById('selectPaperSize')?.value || 'a4';
       const gridCols = document.getElementById('selectGridCols')?.value || '2';
 
@@ -8105,8 +8159,9 @@ const App = {
       Utils.showToast(res.message || 'Pengaturan layout & kertas berhasil disimpan!', 'success');
       this.transientTemplateDataUrl = null;
 
-      // Reload App Settings
-      this.appSettings = await API.getSettings();
+      // Reload App Settings & sync localStorage cache
+      const freshSettings = await API.getSettings();
+      this.syncLocalSettingsCache(freshSettings);
 
       // Re-render Tab ID Card
       const content = document.getElementById('adminTabContent');
@@ -8122,7 +8177,9 @@ const App = {
       this.transientTemplateDataUrl = null;
       await API.resetSettingFile('idcard_template');
       Utils.showToast('Gambar background template kustom berhasil dihapus.', 'success');
-      this.appSettings = await API.getSettings();
+      const freshSettings = await API.getSettings();
+      this.appSettings = { ...(freshSettings || {}), idcard_template: '' };
+      this.syncLocalSettingsCache(this.appSettings);
       const content = document.getElementById('adminTabContent');
       if (content) this.renderTabIDCard(content);
     } catch (err) {
@@ -8151,7 +8208,8 @@ const App = {
         idcard_grid_cols: '2'
       });
       Utils.showToast('Pengaturan posisi layout & ukuran kertas berhasil di-reset ke standar.', 'success');
-      this.appSettings = await API.getSettings();
+      const freshSettings = await API.getSettings();
+      this.syncLocalSettingsCache(freshSettings);
       const content = document.getElementById('adminTabContent');
       if (content) this.renderTabIDCard(content);
     } catch (err) {
@@ -13961,9 +14019,7 @@ const App = {
     this.openModal('largeQrModal');
 
     try {
-      if (!this.appSettings || !this.appSettings.app_logo) {
-        await this.loadSettings();
-      }
+      await this.loadSettings();
 
       let data = customData;
       if (!data) {
@@ -14099,9 +14155,7 @@ const App = {
     this.openModal('idCardModal');
 
     try {
-      if (!this.appSettings || !this.appSettings.app_logo) {
-        await this.loadSettings();
-      }
+      await this.loadSettings();
 
       let data = null;
       if (typeof id === 'object' && id !== null) {
@@ -15575,9 +15629,16 @@ const App = {
     const barcodeSvg = this.generateBarcodeSVG(barcodeCode);
     const qrImgSrc = data.qr_code_base64 || Utils.getQRCodeUrl(data.code || barcodeCode || 'JMB-2026-0001', 350);
 
-    const hasCustomTemplate = Boolean(s.idcard_template);
+    const resolveAssetUrl = (u) => {
+      if (!u || typeof u !== 'string') return '';
+      if (/^(data:|blob:|https?:\/\/|\/)/i.test(u)) return u;
+      const base = (typeof window !== 'undefined' && window.APP_BASE_URL) ? window.APP_BASE_URL : '/';
+      return base.replace(/\/$/, '') + '/' + u.replace(/^\/+/, '');
+    };
+    const rawTemplateUrl = s.idcard_template ? resolveAssetUrl(s.idcard_template) : '';
+    const hasCustomTemplate = Boolean(rawTemplateUrl);
     const customTemplateBgStyle = hasCustomTemplate
-      ? `background-image: url('${s.idcard_template}'); background-size: cover; background-position: center;`
+      ? `background-image: url('${rawTemplateUrl}'); background-size: cover; background-position: center;`
       : '';
 
     // MODE UPLOAD TEMPLATE KUSTOM: Pita Kategori Full-Width + Foto 3x4, Nama, Asal/Unit, QR Code & Logo Resmi dari Pengaturan
@@ -15587,7 +15648,7 @@ const App = {
           <div class="pmi-template-card has-custom-template" style="${customTemplateBgStyle}; position: relative; overflow: hidden;">
             
             <!-- Background Image Asli (IMG tag agar PASTI TERCETAK di semua browser tanpa tergantung setting background graphics) -->
-            <img src="${s.idcard_template}" class="pmi-card-bg-img" alt="Background ID Card" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; pointer-events: none;">
+            <img src="${rawTemplateUrl}" class="pmi-card-bg-img" alt="Background ID Card" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; pointer-events: none;">
 
             <!-- Category Band Bar Full Width (Position Absolute so slider Y moves it freely anywhere on the card) -->
             <div class="pmi-category-band-yellow" style="position: absolute; top: ${catY}px; left: 0; width: 100%; z-index: 10; background: ${catBg}; color: ${catTextColor};">
@@ -15604,7 +15665,7 @@ const App = {
               </div>
 
               <!-- Nama, Asal/Unit, & QR Code (Besar & Jelas) -->
-              <div class="pmi-detail-column">
+              <div class="pmi-detail-column" style="justify-content: flex-start;">
                 <!-- Nama (Auto-scale & 2 Baris Tanpa Terpotong) -->
                 <div class="pmi-field-group" style="transform: translateY(${nameY}px);">
                   <div class="pmi-field-value pmi-field-name" style="font-size: ${calcNameSize}px; line-height: 1.15; white-space: normal !important; word-break: break-word !important; overflow-wrap: break-word !important; display: -webkit-box !important; -webkit-line-clamp: 2 !important; -webkit-box-orient: vertical !important; overflow: hidden !important;">${Utils.escapeHtml(rawName || 'NAMA PESERTA')}</div>
@@ -15689,7 +15750,7 @@ const App = {
             </div>
 
             <!-- Kolom Kanan: Nama, Utusan, Barcode, Tanggal -->
-            <div class="pmi-detail-column">
+            <div class="pmi-detail-column" style="justify-content: flex-start;">
               <!-- Nama (Auto-scale & 2 Baris Tanpa Terpotong) -->
               <div class="pmi-field-group" style="transform: translateY(${nameY}px);">
                 <div class="pmi-field-value pmi-field-name" style="font-size: ${calcNameSize}px; line-height: 1.15; white-space: normal !important; word-break: break-word !important; overflow-wrap: break-word !important; display: -webkit-box !important; -webkit-line-clamp: 2 !important; -webkit-box-orient: vertical !important; overflow: hidden !important;">${Utils.escapeHtml(rawName || 'NAMA PESERTA')}</div>
@@ -15704,13 +15765,13 @@ const App = {
                 <div class="pmi-field-label">Kontingen / Unit</div>
               </div>
 
-              <!-- QR Code Presensi (Besar & Jelas, Tanpa Nomor ID) -->
-              <div class="pmi-qrcode-only-box" style="transform: translate(${qrX}px, ${qrY}px); display: flex; align-items: center; justify-content: flex-start; margin-top: auto; padding-top: 4px;">
+              <!-- QR Code Presensi (Besar & Jelas, Tanpa Nomor ID, Tetap Rapat Di Bawah Unit) -->
+              <div class="pmi-qrcode-only-box" style="transform: translate(${qrX}px, ${qrY}px); display: flex; align-items: center; justify-content: flex-start; margin-top: 6px; padding-top: 0;">
                 <img src="${qrImgSrc}" alt="QR Presensi ${Utils.escapeHtml(data.code || 'JMB-2026-0001')}" class="pmi-qr-img-only" style="width: ${qrSize}px !important; height: ${qrSize}px !important; max-width: ${qrSize}px !important; max-height: ${qrSize}px !important; object-fit: contain; display: block; border-radius: 4px; image-rendering: -webkit-optimize-contrast; image-rendering: crisp-edges; background: #ffffff; padding: 2px;">
               </div>
 
-              <!-- Tanggal & Lokasi Event -->
-              <div class="pmi-location-date">${Utils.escapeHtml(eventDate)}</div>
+              <!-- Tanggal & Lokasi Event (Tetap di Bawah Kanan) -->
+              <div class="pmi-location-date" style="margin-top: auto; padding-top: 4px;">${Utils.escapeHtml(eventDate)}</div>
             </div>
           </div>
 
