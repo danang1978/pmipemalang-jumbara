@@ -79,14 +79,14 @@ if ($method === 'POST' && ($action === 'upload' || $action === 'upload-jumbotron
         else if ($type === 'event_logo' || $type === 'jumbara_logo' || $type === 'logo_jumbara') $dbKey = 'event_logo';
         else if ($type === 'idcard_template' || $type === 'template_idcard') $dbKey = 'idcard_template';
 
-        // Delete old file from uploads directory if exists
+        // Delete old file only if it is an untracked custom upload (uploads/custom/) so git-tracked default assets never show as deleted on git pull
         $stmtOld = $pdo->prepare("SELECT `value` FROM settings WHERE `key` = ?");
         $stmtOld->execute([$dbKey]);
         $oldFile = $stmtOld->fetchColumn();
 
-        if ($oldFile && strpos($oldFile, 'uploads/') === 0) {
+        if ($oldFile && strpos($oldFile, 'uploads/custom/') === 0) {
             $cleanFileName = basename($oldFile);
-            $oldPath = __DIR__ . '/../uploads/' . $cleanFileName;
+            $oldPath = __DIR__ . '/../uploads/custom/' . $cleanFileName;
             if (file_exists($oldPath) && is_file($oldPath)) {
                 @unlink($oldPath);
             }
@@ -125,14 +125,14 @@ if ($method === 'POST' && $action === 'reset-file') {
         $defaultVal = '';
     }
 
-    // Unlink old file if in uploads
+    // Unlink old file only if it is inside uploads/custom/ so git-tracked assets stay intact during git pull
     $stmtOld = $pdo->prepare("SELECT `value` FROM settings WHERE `key` = ?");
     $stmtOld->execute([$dbKey]);
     $oldFile = $stmtOld->fetchColumn();
 
-    if ($oldFile && strpos($oldFile, 'uploads/') === 0) {
+    if ($oldFile && strpos($oldFile, 'uploads/custom/') === 0) {
         $cleanFileName = basename($oldFile);
-        $oldPath = __DIR__ . '/../uploads/' . $cleanFileName;
+        $oldPath = __DIR__ . '/../uploads/custom/' . $cleanFileName;
         if (file_exists($oldPath) && is_file($oldPath)) {
             @unlink($oldPath);
         }

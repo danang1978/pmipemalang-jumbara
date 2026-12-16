@@ -4308,22 +4308,24 @@ const App = {
   async loadPeninjauMobileIDCard() {
     const container = document.getElementById('peninjauMobileIDCardContainer');
     if (!container) return;
-    if (container.dataset.loaded === 'true') return;
 
-    container.innerHTML = `
-      <div style="text-align: center; padding: 2rem; color: #64748b;">
-        <i class="fa-solid fa-circle-notch fa-spin" style="font-size: 2rem; color: #059669; margin-bottom: 0.75rem;"></i>
-        <p style="font-size: 0.88rem; font-weight: 600;">Menyiapkan ID Card Peninjau...</p>
-      </div>
-    `;
+    if (!this.currentParticipantCardData) {
+      container.innerHTML = `
+        <div style="text-align: center; padding: 2rem; color: #64748b;">
+          <i class="fa-solid fa-circle-notch fa-spin" style="font-size: 2rem; color: #059669; margin-bottom: 0.75rem;"></i>
+          <p style="font-size: 0.88rem; font-weight: 600;">Menyiapkan ID Card Peninjau...</p>
+        </div>
+      `;
+    }
 
     try {
-      if (!this.settingsLoaded && this.settingsLoadedPromise) {
-        await this.settingsLoadedPromise;
+      await this.loadSettings();
+      let cardData = this.currentParticipantCardData;
+      if (!cardData || !cardData.id) {
+        const profile = await API.getParticipantMe();
+        cardData = await API.getParticipantIDCard(profile.id);
+        this.currentParticipantCardData = cardData;
       }
-      const profile = await API.getParticipantMe();
-      const cardData = await API.getParticipantIDCard(profile.id);
-      this.currentParticipantCardData = cardData;
 
       container.innerHTML = `
         <div class="mobile-idcard-viewport" style="display: flex; justify-content: center; width: 100%;">
@@ -7547,6 +7549,16 @@ const App = {
   transientTemplateDataUrl: null,
 
   async renderTabIDCard(container) {
+    if (!container) return;
+    container.innerHTML = `
+      <div class="panel-card" style="text-align: center; padding: 2.5rem; color: #64748b;">
+        <i class="fa-solid fa-circle-notch fa-spin fa-2x" style="color: var(--primary); margin-bottom: 0.75rem;"></i>
+        <p style="margin: 0; font-weight: 600;">Memuat konfigurasi & template ID Card dari database...</p>
+      </div>
+    `;
+    await this.loadSettings();
+    if (this.activeTab !== 'idcard') return;
+
     const s = this.appSettings || {};
     const catY = s.idcard_cat_y || '138';
     const photoX = s.idcard_photo_x || '0';
@@ -7943,10 +7955,10 @@ const App = {
       idcard_qr_size: document.getElementById('sliderQrSize')?.value || '95',
       idcard_paper_size: document.getElementById('selectPaperSize')?.value || 'a4_atm',
       idcard_grid_cols: document.getElementById('selectGridCols')?.value || '3',
-      idcard_event_title: document.getElementById('idCardEventTitleInput')?.value || 'JUMBARA & TEMU KARYA',
-      idcard_event_subtitle: document.getElementById('idCardEventSubtitleInput')?.value || 'PMI DAERAH ISTIMEWA YOGYAKARTA TAHUN 2025',
-      idcard_motto: document.getElementById('idCardMottoInput')?.value || '#JUMTEKPMIDIY2025',
-      idcard_date: document.getElementById('idCardDateInput')?.value || 'SLEMAN, 27-29 September 2025'
+      idcard_event_title: document.getElementById('idCardEventTitleInput')?.value || this.appSettings?.idcard_event_title || 'JUMBARA PMR IX',
+      idcard_event_subtitle: document.getElementById('idCardEventSubtitleInput')?.value || this.appSettings?.idcard_event_subtitle || 'PALANG MERAH INDONESIA TAHUN 2026',
+      idcard_motto: document.getElementById('idCardMottoInput')?.value || this.appSettings?.idcard_motto || '#JUMBARAPMR2026',
+      idcard_date: document.getElementById('idCardDateInput')?.value || this.appSettings?.idcard_date || 'Kabupaten, 2026'
     };
   },
 
@@ -8115,7 +8127,7 @@ const App = {
         Utils.showToast(uploadRes.message, 'success');
       }
 
-      const eventTitle = document.getElementById('idCardEventTitleInput')?.value.trim() || 'JUMBARA & TEMU KARYA';
+      const eventTitle = document.getElementById('idCardEventTitleInput')?.value.trim() || this.appSettings?.idcard_event_title || 'JUMBARA PMR IX';
       const eventSubtitle = document.getElementById('idCardEventSubtitleInput')?.value.trim() || '';
       const eventMotto = document.getElementById('idCardMottoInput')?.value.trim() || '';
       const eventDate = document.getElementById('idCardDateInput')?.value.trim() || '';
@@ -10852,7 +10864,17 @@ const App = {
 
   // --- TAB 7: PENGATURAN DB DINAMIS (LOGO, FAVICON, JUMBOTRON CAROUSEL & DEADLINE TIMER) ---
   async renderTabPengaturan(container) {
-    const s = this.appSettings;
+    if (!container) return;
+    container.innerHTML = `
+      <div class="panel-card" style="text-align: center; padding: 2.5rem; color: #64748b;">
+        <i class="fa-solid fa-circle-notch fa-spin fa-2x" style="color: var(--primary); margin-bottom: 0.75rem;"></i>
+        <p style="margin: 0; font-weight: 600;">Memuat pengaturan sistem dari database...</p>
+      </div>
+    `;
+    await this.loadSettings();
+    if (this.activeTab !== 'pengaturan') return;
+
+    const s = this.appSettings || {};
 
     let heroImgs = [];
     try {

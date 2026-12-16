@@ -34,16 +34,13 @@ config/database.local.php
 *.log
 scratch/tmp/
 
-# Uploaded participant data (privacy & size protection)
+# Uploaded participant & custom admin assets (never overwritten or cleaned by git)
 uploads/pasfoto_*
 uploads/surattugas_*
+uploads/custom/
+uploads/custom/*
 
-# Keep upload directory structure and branding/system templates
+# Keep upload directory structure and static base files
 !uploads/
 !uploads/.htaccess
 !uploads/.gitkeep
-!uploads/logo_*
-!uploads/favicon_*
-!uploads/kop_*
-!uploads/idcard_template_*
-!uploads/piagam_*

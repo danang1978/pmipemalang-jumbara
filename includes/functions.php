@@ -575,21 +575,34 @@ if (!function_exists('saveBase64File')) {
         }
 
         $uploadDir = __DIR__ . '/../uploads/';
-        if (!is_dir($uploadDir)) {
-            @mkdir($uploadDir, 0777, true);
+        $customPrefixes = ['idcard_template', 'template_idcard', 'logo', 'event_logo', 'jumbara_logo', 'logo_jumbara', 'favicon', 'kop', 'app_kop', 'jumbotron'];
+        $subFolder = in_array($prefix, $customPrefixes, true) ? 'custom/' : '';
+        $targetDir = $uploadDir . $subFolder;
+        if (!is_dir($targetDir)) {
+            @mkdir($targetDir, 0777, true);
         }
-        if (!is_writable($uploadDir)) {
-            @chmod($uploadDir, 0777);
+        if (!is_writable($targetDir)) {
+            @chmod($targetDir, 0777);
+        }
+        if (!is_dir($targetDir) || !is_writable($targetDir)) {
+            $subFolder = '';
+            $targetDir = $uploadDir;
+            if (!is_dir($targetDir)) {
+                @mkdir($targetDir, 0777, true);
+            }
+            if (!is_writable($targetDir)) {
+                @chmod($targetDir, 0777);
+            }
         }
 
         $safePrefix = preg_replace('/[^a-zA-Z0-9_-]/', '', $prefix);
         $randomHex = bin2hex(random_bytes(4));
         $fileName = $safePrefix . '_' . time() . '_' . $randomHex . '.' . $ext;
-        $filePath = $uploadDir . $fileName;
+        $filePath = $targetDir . $fileName;
 
         if (@file_put_contents($filePath, $decoded) !== false) {
             @chmod($filePath, 0666);
-            return 'uploads/' . $fileName;
+            return 'uploads/' . $subFolder . $fileName;
         }
         return null;
     }
