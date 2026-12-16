@@ -473,9 +473,6 @@ const Utils = {
     const eventSubtitle = s.idcard_event_subtitle || 'PALANG MERAH INDONESIA TAHUN 2026';
     const eventMotto = s.idcard_motto || '#JUMBARAPMR2026';
     const eventDate = s.idcard_date || 'Kabupaten, 2026';
-    const appLogoUrl = s.app_logo || (typeof App !== 'undefined' && App.appSettings?.app_logo) || 'uploads/logo_1791009905.jpg';
-    const eventLogoUrl = s.event_logo || (typeof App !== 'undefined' && App.appSettings?.event_logo) || 'frontend/images/logo-jumbara-xii.png';
-    const templateBgUrl = s.idcard_template || null;
     const appLogoUrl = resolveAssetUrl(s.app_logo || (typeof App !== 'undefined' && App.appSettings?.app_logo) || 'uploads/logo_1791009905.jpg');
     const eventLogoUrl = resolveAssetUrl(s.event_logo || (typeof App !== 'undefined' && App.appSettings?.event_logo) || 'frontend/images/logo-jumbara-xii.png');
     const templateBgUrl = resolveAssetUrl(s.idcard_template || null);
@@ -796,15 +793,9 @@ const Utils = {
 
         const c1BoxH = measureFieldBoxH(nameLines.length, nameFontPx);
         const c2BoxH = measureFieldBoxH(unitLines.length, unitFontPx);
-        const naturalColH = c1BoxH + fieldMarginBottomPx + c2BoxH + fieldMarginBottomPx + qrMarginTopPx + qrSizePx;
-        const colContainerH = Math.max(drawPhotoH + (3 * SCALE), naturalColH);
-        const extraSpaceBetween = Math.max(0, (colContainerH - naturalColH) / 2);
 
-        // Flow positions (independen sebelum CSS transform: translateY)
         // Flow positions top-to-bottom (justify-content: flex-start sebelum CSS transform: translateY)
         const c1FlowTop = overlayTopPx;
-        const c2FlowTop = c1FlowTop + c1BoxH + fieldMarginBottomPx + extraSpaceBetween;
-        const c3FlowTop = c2FlowTop + c2BoxH + fieldMarginBottomPx + qrMarginTopPx + extraSpaceBetween;
         const c2FlowTop = c1FlowTop + c1BoxH + fieldMarginBottomPx;
         const c3FlowTop = c2FlowTop + c2BoxH + fieldMarginBottomPx + qrMarginTopPx;
 
@@ -918,19 +909,10 @@ const Utils = {
         const c2BoxH = measureFieldBoxH(unitLines.length, unitFontPx);
         const qrMarginTopPx = 6 * SCALE;
         const dateH = 22;
-        const dateMarginTop = 8;
 
-        // Date at bottom of detail column, QR with margin-top: auto right above Date
         // Nama, Unit & QR mengalir rapat dari atas (justify-content: flex-start); Tanggal tetap di bawah kanan
         const dateY = bodyBottomY - dateH;
-        const qrFlowTop = Math.max(
-          bodyTopY + c1BoxH + fieldMarginBottomPx + c2BoxH + fieldMarginBottomPx + 8,
-          dateY - dateMarginTop - qrSizePx
-        );
-        const extraBetweenNameAndUnit = Math.max(0, (qrFlowTop - (bodyTopY + c1BoxH + fieldMarginBottomPx + c2BoxH + fieldMarginBottomPx)) / 2);
-
         const c1FlowTop = bodyTopY;
-        const c2FlowTop = c1FlowTop + c1BoxH + fieldMarginBottomPx + extraBetweenNameAndUnit;
         const c2FlowTop = c1FlowTop + c1BoxH + fieldMarginBottomPx;
         const qrFlowTop = c2FlowTop + c2BoxH + fieldMarginBottomPx + qrMarginTopPx;
 
