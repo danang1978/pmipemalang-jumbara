@@ -752,9 +752,12 @@ $settings = getAppSettings();
                   <option value="Madya (SMP)">Madya (SMP / MTs)</option>
                   <option value="Wira (SMA)">Wira (SMA / SMK / MA)</option>
                 </optgroup>
-                <optgroup label="Korps / Sukarela / Markas">
+                <optgroup label="Korps / Sukarela / Unsur PMI">
                   <option value="KSR">KSR (Korps Sukarela)</option>
                   <option value="TSR">TSR (Tenaga Sukarela)</option>
+                  <option value="Forpis">Forpis (Forum Remaja PMI)</option>
+                  <option value="Staf PMI">Staf PMI (Pegawai / Markas)</option>
+                  <option value="Pengurus PMI">Pengurus PMI</option>
                   <option value="PMI Kab">PMI Kab (Markas PMI Kabupaten)</option>
                 </optgroup>
               </select>

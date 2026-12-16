@@ -235,21 +235,26 @@ function resolveSmartMapEmbed($val, $location = '', $mapUrl = '') {
 function getParticipantGroupSqlCase(string $pAlias = 'p', string $uAlias = 'u'): string {
     return "
         CASE
-            -- 1. Prioritas Utama: Kolom peserta langsung (level, registration_type, sub_categories)
+            -- 1. Nama Unit Khusus Eksplisit (FORPIS, STAF/PEGAWAI, KSR, TSR, PENGURUS) agar unit seperti 'STAF PMI KABUPATEN' atau 'TSR UNIT MARKAS' atau 'FORPIS PMI KAB' tidak tertukar
+            WHEN LOWER(COALESCE({$uAlias}.name, '')) LIKE '%forpis%' THEN 'forpis'
+            WHEN LOWER(COALESCE({$uAlias}.name, '')) LIKE '%staf%'
+                 OR LOWER(COALESCE({$uAlias}.name, '')) LIKE '%staff%'
+                 OR LOWER(COALESCE({$uAlias}.name, '')) LIKE '%pegawai%'
+                 OR LOWER(COALESCE({$uAlias}.name, '')) LIKE '%karyawan%'
+            THEN 'staf'
+            WHEN LOWER(COALESCE({$uAlias}.name, '')) LIKE '%ksr%'
+                 OR LOWER(COALESCE({$uAlias}.name, '')) LIKE '%korps sukarela%'
+            THEN 'ksr'
+            WHEN LOWER(COALESCE({$uAlias}.name, '')) LIKE '%tsr%'
+                 OR LOWER(COALESCE({$uAlias}.name, '')) LIKE '%tenaga sukarela%'
+            THEN 'tsr'
+            WHEN LOWER(COALESCE({$uAlias}.name, '')) LIKE '%pengurus%' THEN 'pengurus'
+
+            -- 2. Kolom Peserta Langsung (level, registration_type, sub_categories) untuk unit umum (mis. 'Markas PMI', 'PMI Kabupaten', atau pendaftar lintas unsur)
             WHEN LOWER(COALESCE({$pAlias}.level, '')) LIKE '%forpis%'
                  OR LOWER(COALESCE({$pAlias}.registration_type, '')) LIKE '%forpis%'
                  OR LOWER(COALESCE({$pAlias}.sub_categories, '')) LIKE '%forpis%'
             THEN 'forpis'
-
-            WHEN LOWER(COALESCE({$pAlias}.level, '')) LIKE '%ksr%'
-                 OR LOWER(COALESCE({$pAlias}.registration_type, '')) LIKE '%ksr%'
-                 OR LOWER(COALESCE({$pAlias}.sub_categories, '')) LIKE '%ksr%'
-            THEN 'ksr'
-
-            WHEN LOWER(COALESCE({$pAlias}.level, '')) LIKE '%tsr%'
-                 OR LOWER(COALESCE({$pAlias}.registration_type, '')) LIKE '%tsr%'
-                 OR LOWER(COALESCE({$pAlias}.sub_categories, '')) LIKE '%tsr%'
-            THEN 'tsr'
 
             WHEN LOWER(COALESCE({$pAlias}.level, '')) LIKE '%staf%'
                  OR LOWER(COALESCE({$pAlias}.level, '')) LIKE '%staff%'
@@ -261,6 +266,16 @@ function getParticipantGroupSqlCase(string $pAlias = 'p', string $uAlias = 'u'):
                  OR LOWER(COALESCE({$pAlias}.sub_categories, '')) LIKE '%staf%'
                  OR LOWER(COALESCE({$pAlias}.sub_categories, '')) LIKE '%staff%'
             THEN 'staf'
+
+            WHEN LOWER(COALESCE({$pAlias}.level, '')) LIKE '%ksr%'
+                 OR LOWER(COALESCE({$pAlias}.registration_type, '')) LIKE '%ksr%'
+                 OR LOWER(COALESCE({$pAlias}.sub_categories, '')) LIKE '%ksr%'
+            THEN 'ksr'
+
+            WHEN LOWER(COALESCE({$pAlias}.level, '')) LIKE '%tsr%'
+                 OR LOWER(COALESCE({$pAlias}.registration_type, '')) LIKE '%tsr%'
+                 OR LOWER(COALESCE({$pAlias}.sub_categories, '')) LIKE '%tsr%'
+            THEN 'tsr'
 
             WHEN LOWER(COALESCE({$pAlias}.level, '')) LIKE '%pengurus%'
                  OR LOWER(COALESCE({$pAlias}.level, '')) LIKE '%pmi kab%'
@@ -280,15 +295,14 @@ function getParticipantGroupSqlCase(string $pAlias = 'p', string $uAlias = 'u'):
                  OR LOWER(COALESCE({$pAlias}.registration_type, '')) LIKE '%mula%'
             THEN 'pmr_mula'
 
-            -- 2. Fallback Jenjang Unit Resmi (units.level_category) sebelum memeriksa nama unit
+            -- 3. Fallback Jenjang Unit Resmi (units.level_category)
             WHEN LOWER(COALESCE({$uAlias}.level_category, '')) LIKE '%forpis%' THEN 'forpis'
-            WHEN LOWER(COALESCE({$uAlias}.level_category, '')) LIKE '%ksr%' THEN 'ksr'
-            WHEN LOWER(COALESCE({$uAlias}.level_category, '')) LIKE '%tsr%' THEN 'tsr'
             WHEN LOWER(COALESCE({$uAlias}.level_category, '')) LIKE '%staf%'
                  OR LOWER(COALESCE({$uAlias}.level_category, '')) LIKE '%staff%'
                  OR LOWER(COALESCE({$uAlias}.level_category, '')) LIKE '%pegawai%'
-                 OR LOWER(COALESCE({$uAlias}.level_category, '')) LIKE '%markas%'
             THEN 'staf'
+            WHEN LOWER(COALESCE({$uAlias}.level_category, '')) LIKE '%ksr%' THEN 'ksr'
+            WHEN LOWER(COALESCE({$uAlias}.level_category, '')) LIKE '%tsr%' THEN 'tsr'
             WHEN LOWER(COALESCE({$uAlias}.level_category, '')) LIKE '%pengurus%'
                  OR LOWER(COALESCE({$uAlias}.level_category, '')) LIKE '%pmi kab%'
             THEN 'pengurus'
@@ -296,18 +310,11 @@ function getParticipantGroupSqlCase(string $pAlias = 'p', string $uAlias = 'u'):
             WHEN LOWER(COALESCE({$uAlias}.level_category, '')) LIKE '%madya%' THEN 'pmr_madya'
             WHEN LOWER(COALESCE({$uAlias}.level_category, '')) LIKE '%mula%' THEN 'pmr_mula'
 
-            -- 3. Fallback Nama Unit Sekolah / Unsur (units.name)
-            WHEN LOWER(COALESCE({$uAlias}.name, '')) LIKE '%forpis%' THEN 'forpis'
-            WHEN LOWER(COALESCE({$uAlias}.name, '')) LIKE '%ksr%' THEN 'ksr'
-            WHEN LOWER(COALESCE({$uAlias}.name, '')) LIKE '%tsr%' THEN 'tsr'
-            WHEN LOWER(COALESCE({$uAlias}.name, '')) LIKE '%staf%'
-                 OR LOWER(COALESCE({$uAlias}.name, '')) LIKE '%staff%'
-                 OR LOWER(COALESCE({$uAlias}.name, '')) LIKE '%pegawai%'
-                 OR LOWER(COALESCE({$uAlias}.name, '')) LIKE '%markas%'
+            -- 4. Fallback Nama Unit Umum / Sekolah (markas -> staf, pmi kab -> pengurus, sekolah -> wira/madya/mula)
+            WHEN LOWER(COALESCE({$uAlias}.name, '')) LIKE '%markas%'
+                 OR LOWER(COALESCE({$uAlias}.level_category, '')) LIKE '%markas%'
             THEN 'staf'
-            WHEN LOWER(COALESCE({$uAlias}.name, '')) LIKE '%pengurus%'
-                 OR LOWER(COALESCE({$uAlias}.name, '')) LIKE '%pmi kab%'
-            THEN 'pengurus'
+            WHEN LOWER(COALESCE({$uAlias}.name, '')) LIKE '%pmi kab%' THEN 'pengurus'
             WHEN LOWER(COALESCE({$uAlias}.name, '')) LIKE '%sma%'
                  OR LOWER(COALESCE({$uAlias}.name, '')) LIKE '%smk%'
                  OR LOWER(COALESCE({$uAlias}.name, '')) LIKE 'man %'
