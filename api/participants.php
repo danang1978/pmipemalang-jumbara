@@ -11,7 +11,7 @@ $action = $_GET['action'] ?? '';
 $id = (int)($_GET['id'] ?? 0);
 
 function getParticipantSelectColumns(PDO $pdo): string {
-    return "p.id, p.code, p.user_id, p.unit_id, p.full_name, p.nisn, p.level, p.gender, p.blood_type, p.phone, p.photo_url, p.status, p.created_at, p.class_name, p.last_education, p.organizations, p.birth_place, p.birth_date, p.religion, p.address, p.school_address, p.school_phone, p.parent_name, p.parent_address, p.parent_phone, p.parent_job, p.is_disabled, p.disability_type, p.emergency_contact, p.assignment_letter_url, p.registration_type, p.reject_reason, p.email, p.certificate_number, p.sub_categories, un.name AS unit_name, un.code AS unit_code, un.address AS unit_address, un.phone AS unit_phone";
+    return "p.id, p.code, p.user_id, p.unit_id, p.full_name, p.nisn, p.level, p.gender, p.blood_type, p.phone, p.photo_url, p.status, p.created_at, p.class_name, p.last_education, p.organizations, p.birth_place, p.birth_date, p.religion, p.address, p.school_address, p.school_phone, p.parent_name, p.parent_address, p.parent_phone, p.parent_job, p.is_disabled, p.disability_type, p.emergency_contact, p.assignment_letter_url, p.registration_type, p.reject_reason, p.email, p.certificate_number, p.sub_categories, un.name AS unit_name, un.code AS unit_code, un.level_category AS unit_level_category, un.address AS unit_address, un.phone AS unit_phone";
 }
 
 // GET /api/participants.php?action=me
@@ -150,6 +150,93 @@ if ($method === 'GET' && $action === 'stats') {
     }
     $counts['group_stats'] = getParticipantsGroupStats($pdo);
     jsonResponse($counts);
+}
+
+// GET /api/participants.php?action=unit-breakdown (Fast SQL aggregation per Unit for Mula/Madya/Wira)
+if ($method === 'GET' && $action === 'unit-breakdown') {
+    $user = requireUser(['kabupaten', 'unit', 'panitia', 'admin']);
+    $targetUnitId = ($user['role'] === 'unit') ? (int)($user['unit_id'] ?? 0) : (int)($_GET['unit_id'] ?? 0);
+    $unitWhere = $targetUnitId > 0 ? "WHERE u.id = ?" : "";
+    $params = $targetUnitId > 0 ? [$targetUnitId] : [];
+
+    $pmrGroupExpr = "
+        CASE
+            WHEN LOWER(COALESCE(p.level, '')) LIKE '%forpis%'
+              OR LOWER(COALESCE(p.level, '')) LIKE '%ksr%'
+              OR LOWER(COALESCE(p.level, '')) LIKE '%tsr%'
+              OR LOWER(COALESCE(p.level, '')) LIKE '%staf%'
+              OR LOWER(COALESCE(p.level, '')) LIKE '%staff%'
+              OR LOWER(COALESCE(p.level, '')) LIKE '%pegawai%'
+              OR LOWER(COALESCE(p.level, '')) LIKE '%pengurus%'
+              OR LOWER(COALESCE(p.registration_type, '')) LIKE '%forpis%'
+              OR LOWER(COALESCE(p.registration_type, '')) LIKE '%ksr%'
+              OR LOWER(COALESCE(p.registration_type, '')) LIKE '%tsr%'
+              OR LOWER(COALESCE(p.registration_type, '')) LIKE '%staf%'
+              OR LOWER(COALESCE(p.registration_type, '')) LIKE '%pengurus%'
+            THEN 'non_pmr'
+            WHEN LOWER(COALESCE(p.level, '')) LIKE '%wira%' THEN 'wira'
+            WHEN LOWER(COALESCE(p.level, '')) LIKE '%madya%' THEN 'madya'
+            WHEN LOWER(COALESCE(p.level, '')) LIKE '%mula%' THEN 'mula'
+            WHEN LOWER(COALESCE(p.registration_type, '')) LIKE '%wira%' THEN 'wira'
+            WHEN LOWER(COALESCE(p.registration_type, '')) LIKE '%madya%' THEN 'madya'
+            WHEN LOWER(COALESCE(p.registration_type, '')) LIKE '%mula%' THEN 'mula'
+            WHEN LOWER(COALESCE(u.level_category, '')) LIKE '%forpis%'
+              OR LOWER(COALESCE(u.level_category, '')) LIKE '%ksr%'
+              OR LOWER(COALESCE(u.level_category, '')) LIKE '%tsr%'
+              OR LOWER(COALESCE(u.level_category, '')) LIKE '%staf%'
+              OR LOWER(COALESCE(u.level_category, '')) LIKE '%pengurus%'
+            THEN 'non_pmr'
+            WHEN LOWER(COALESCE(u.level_category, '')) LIKE '%wira%'
+              OR LOWER(COALESCE(u.name, '')) LIKE '%sma%'
+              OR LOWER(COALESCE(u.name, '')) LIKE '%smk%'
+              OR LOWER(COALESCE(u.name, '')) LIKE 'man %'
+              OR LOWER(COALESCE(u.name, '')) LIKE '% man %'
+            THEN 'wira'
+            WHEN LOWER(COALESCE(u.level_category, '')) LIKE '%madya%'
+              OR LOWER(COALESCE(u.name, '')) LIKE '%smp%'
+              OR LOWER(COALESCE(u.name, '')) LIKE '%mts%'
+            THEN 'madya'
+            WHEN LOWER(COALESCE(u.level_category, '')) LIKE '%mula%'
+              OR LOWER(COALESCE(u.name, '')) LIKE '%sd%'
+              OR LOWER(COALESCE(u.name, '')) LIKE '%mi %'
+            THEN 'mula'
+            ELSE 'other'
+        END
+    ";
+
+    $stmt = $pdo->prepare("
+        SELECT
+            u.id,
+            u.name,
+            u.level_category,
+            u.pembina_name AS pic_name,
+            u.phone,
+            COUNT(p.id) AS total,
+            SUM(CASE WHEN p.status IN ('verified_kabupaten', 'verified_unit') THEN 1 ELSE 0 END) AS verified,
+            SUM(CASE WHEN p.id IS NOT NULL AND ($pmrGroupExpr) = 'mula' THEN 1 ELSE 0 END) AS mula,
+            SUM(CASE WHEN p.id IS NOT NULL AND ($pmrGroupExpr) = 'madya' THEN 1 ELSE 0 END) AS madya,
+            SUM(CASE WHEN p.id IS NOT NULL AND ($pmrGroupExpr) = 'wira' THEN 1 ELSE 0 END) AS wira
+        FROM units u
+        LEFT JOIN participants p ON p.unit_id = u.id AND p.status != 'rejected'
+        $unitWhere
+        GROUP BY u.id, u.name, u.level_category, u.pembina_name, u.phone
+        ORDER BY u.name ASC
+    ");
+    $stmt->execute($params);
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as &$row) {
+        $row['id'] = (int)$row['id'];
+        $row['total'] = (int)$row['total'];
+        $row['verified'] = (int)$row['verified'];
+        $row['mula'] = (int)$row['mula'];
+        $row['madya'] = (int)$row['madya'];
+        $row['wira'] = (int)$row['wira'];
+        $row['pic_name'] = $row['pic_name'] ?: '-';
+        $row['phone'] = $row['phone'] ?: '-';
+    }
+    unset($row);
+
+    jsonResponse(['units' => $rows]);
 }
 
 // GET /api/participants.php?action=export&unit_id=123&format=excel
@@ -497,8 +584,8 @@ if ($method === 'GET') {
 
     $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
-    // Fast count total records using database indexes
-    $stmtCount = $pdo->prepare("SELECT COUNT(*) FROM participants p $whereSql");
+    // Fast count total records using database indexes (include LEFT JOIN units so category filters referencing un.* never fail)
+    $stmtCount = $pdo->prepare("SELECT COUNT(*) FROM participants p LEFT JOIN units un ON p.unit_id = un.id $whereSql");
     $stmtCount->execute($params);
     $totalRecords = (int)$stmtCount->fetchColumn();
 

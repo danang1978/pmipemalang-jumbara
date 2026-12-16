@@ -9122,36 +9122,31 @@ const App = {
     this.openModal('unitBreakdownModal');
 
     try {
-      const unitsRes = await API.getUnits();
-      const units = Array.isArray(unitsRes) ? unitsRes : (unitsRes.units || []);
+      let unitBreakdownRows = [];
+      try {
+        const bdRes = await API.getUnitBreakdown();
+        if (bdRes && Array.isArray(bdRes.units)) {
+          unitBreakdownRows = bdRes.units;
+        }
+      } catch (bdErr) {
+        console.warn('Fallback to legacy unit breakdown aggregation:', bdErr);
+      }
 
-      const partRes = await API.getParticipants({ all: 'true' });
-      const participants = Array.isArray(partRes) ? partRes : (partRes.data || []);
+      if (!unitBreakdownRows.length) {
+        const unitsRes = await API.getUnits();
+        const units = Array.isArray(unitsRes) ? unitsRes : (unitsRes.units || []);
 
-      const unitMap = {};
-      units.forEach(u => {
-        unitMap[u.id] = {
-          id: u.id,
-          name: u.name,
-          pic_name: u.pic_name,
-          phone: u.phone,
-          mula: 0,
-          madya: 0,
-          wira: 0,
-          total: 0,
-          verified: 0,
-          participants: []
-        };
-      });
+        const partRes = await API.getParticipants({ all: 'true' });
+        const participants = Array.isArray(partRes) ? partRes : (partRes.data || []);
 
-      participants.forEach(p => {
-        const uid = p.unit_id;
-        if (!unitMap[uid]) {
-          unitMap[uid] = {
-            id: uid || 0,
-            name: p.unit_name || 'Tanpa Unit',
-            pic_name: '-',
-            phone: '-',
+        const unitMap = {};
+        units.forEach(u => {
+          unitMap[u.id] = {
+            id: u.id,
+            name: u.name,
+            level_category: u.level_category || '',
+            pic_name: u.pembina_name || u.pic_name || '-',
+            phone: u.phone || '-',
             mula: 0,
             madya: 0,
             wira: 0,
@@ -9159,21 +9154,57 @@ const App = {
             verified: 0,
             participants: []
           };
-        }
-        unitMap[uid].total++;
-        unitMap[uid].participants.push(p);
+        });
 
-        const lvl = (p.level || '').toLowerCase();
-        if (lvl === 'mula') unitMap[uid].mula++;
-        else if (lvl === 'madya') unitMap[uid].madya++;
-        else if (lvl === 'wira') unitMap[uid].wira++;
+        const detectUnitPmrGroup = (p, u) => {
+          const lvl = (p.level || '').toLowerCase();
+          const reg = (p.registration_type || '').toLowerCase();
+          const uCat = ((u && u.level_category) || p.unit_level_category || '').toLowerCase();
+          const uName = ((u && u.name) || p.unit_name || '').toLowerCase();
+          const isNonPmr = /forpis|\bksr\b|\btsr\b|staf|staff|pegawai|pengurus/.test(`${lvl} ${reg}`);
+          if (isNonPmr) return '';
+          if (lvl.includes('wira') || reg.includes('wira')) return 'wira';
+          if (lvl.includes('madya') || reg.includes('madya')) return 'madya';
+          if (lvl.includes('mula') || reg.includes('mula')) return 'mula';
+          if (/forpis|\bksr\b|\btsr\b|staf|staff|pegawai|pengurus/.test(uCat)) return '';
+          if (uCat.includes('wira') || /\b(sma|smk|ma|man)\b/.test(uName) || uName.startsWith('man ')) return 'wira';
+          if (uCat.includes('madya') || /\b(smp|mts)\b/.test(uName)) return 'madya';
+          if (uCat.includes('mula') || /\b(sd|sdn|mi)\b/.test(uName) || uName.startsWith('mi ')) return 'mula';
+          return '';
+        };
 
-        if (p.status === 'verified_kabupaten' || p.status === 'verified_unit') {
-          unitMap[uid].verified++;
-        }
-      });
+        participants.forEach(p => {
+          const uid = p.unit_id;
+          if (!unitMap[uid]) {
+            unitMap[uid] = {
+              id: uid || 0,
+              name: p.unit_name || 'Tanpa Unit',
+              level_category: p.unit_level_category || '',
+              pic_name: '-',
+              phone: '-',
+              mula: 0,
+              madya: 0,
+              wira: 0,
+              total: 0,
+              verified: 0,
+              participants: []
+            };
+          }
+          unitMap[uid].total++;
+          unitMap[uid].participants.push(p);
 
-      this.cachedUnitBreakdownData = Object.values(unitMap);
+          const pmrKey = detectUnitPmrGroup(p, unitMap[uid]);
+          if (pmrKey) unitMap[uid][pmrKey]++;
+
+          if (p.status === 'verified_kabupaten' || p.status === 'verified_unit') {
+            unitMap[uid].verified++;
+          }
+        });
+
+        unitBreakdownRows = Object.values(unitMap);
+      }
+
+      this.cachedUnitBreakdownData = unitBreakdownRows;
       if (titleEl) {
         titleEl.innerHTML = `<i class="fa-solid fa-school-flag"></i> Rekap Pendaftaran Peserta per Unit PMR (${this.cachedUnitBreakdownData.length} Unit)`;
       }

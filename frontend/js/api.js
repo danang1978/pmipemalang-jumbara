@@ -175,6 +175,11 @@ const API = {
     return this.request(`/participants.php?action=stats${query ? '&' + query : ''}`);
   },
 
+  getUnitBreakdown(params = {}) {
+    const query = new URLSearchParams(params).toString();
+    return this.request(`/participants.php?action=unit-breakdown${query ? '&' + query : ''}`);
+  },
+
   getParticipantMe() {
     return this.request('/participants.php?action=me');
   },
