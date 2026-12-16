@@ -159,6 +159,50 @@ if ($method === 'GET' && $action === 'unit-breakdown') {
     $unitWhere = $targetUnitId > 0 ? "WHERE u.id = ?" : "";
     $params = $targetUnitId > 0 ? [$targetUnitId] : [];
 
+    $pmrGroupExpr = getParticipantGroupSqlCase('p', 'u');
+
+    $stmt = $pdo->prepare("
+        SELECT
+            u.id,
+            u.name,
+            u.level_category,
+            u.pembina_name AS pic_name,
+            u.phone,
+            COUNT(p.id) AS total,
+            SUM(CASE WHEN p.status IN ('verified_kabupaten', 'verified_unit') THEN 1 ELSE 0 END) AS verified,
+            SUM(CASE WHEN p.id IS NOT NULL AND ($pmrGroupExpr) = 'pmr_mula' THEN 1 ELSE 0 END) AS mula,
+            SUM(CASE WHEN p.id IS NOT NULL AND ($pmrGroupExpr) = 'pmr_madya' THEN 1 ELSE 0 END) AS madya,
+            SUM(CASE WHEN p.id IS NOT NULL AND ($pmrGroupExpr) = 'pmr_wira' THEN 1 ELSE 0 END) AS wira
+        FROM units u
+        LEFT JOIN participants p ON p.unit_id = u.id AND p.status != 'rejected'
+        $unitWhere
+        GROUP BY u.id, u.name, u.level_category, u.pembina_name, u.phone
+        ORDER BY u.name ASC
+    ");
+    $stmt->execute($params);
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as &$row) {
+        $row['id'] = (int)$row['id'];
+        $row['total'] = (int)$row['total'];
+        $row['verified'] = (int)$row['verified'];
+        $row['mula'] = (int)$row['mula'];
+        $row['madya'] = (int)$row['madya'];
+        $row['wira'] = (int)$row['wira'];
+        $row['pic_name'] = $row['pic_name'] ?: '-';
+        $row['phone'] = $row['phone'] ?: '-';
+    }
+    unset($row);
+
+    jsonResponse(['units' => $rows]);
+}
+
+// GET /api/participants.php?action=unit-breakdown (Fast SQL aggregation per Unit for Mula/Madya/Wira)
+if ($method === 'GET' && $action === 'unit-breakdown') {
+    $user = requireUser(['kabupaten', 'unit', 'panitia', 'admin']);
+    $targetUnitId = ($user['role'] === 'unit') ? (int)($user['unit_id'] ?? 0) : (int)($_GET['unit_id'] ?? 0);
+    $unitWhere = $targetUnitId > 0 ? "WHERE u.id = ?" : "";
+    $params = $targetUnitId > 0 ? [$targetUnitId] : [];
+
     $pmrGroupExpr = "
         CASE
             WHEN LOWER(COALESCE(p.level, '')) LIKE '%forpis%'
@@ -269,35 +313,7 @@ if ($method === 'GET' && $action === 'export') {
         $params[] = $level;
     }
     if ($registrationType !== '') {
-        $lowerReg = strtolower($registrationType);
-        if ($lowerReg === 'forpis' || strpos($lowerReg, 'forpis') !== false) {
-            $where[] = "(LOWER(p.level) LIKE '%forpis%' OR LOWER(p.registration_type) LIKE '%forpis%' OR LOWER(p.sub_categories) LIKE '%forpis%' OR LOWER(un.name) LIKE '%forpis%' OR LOWER(un.level_category) LIKE '%forpis%')";
-        } else if ($lowerReg === 'ksr' || strpos($lowerReg, 'ksr') !== false) {
-            $where[] = "(LOWER(p.level) LIKE '%ksr%' OR LOWER(p.registration_type) LIKE '%ksr%' OR LOWER(un.name) LIKE '%ksr%' OR LOWER(un.level_category) LIKE '%ksr%')";
-        } else if ($lowerReg === 'tsr' || strpos($lowerReg, 'tsr') !== false) {
-            $where[] = "(LOWER(p.level) LIKE '%tsr%' OR LOWER(p.registration_type) LIKE '%tsr%' OR LOWER(un.name) LIKE '%tsr%' OR LOWER(un.level_category) LIKE '%tsr%')";
-        } else if ($lowerReg === 'staf' || $lowerReg === 'staff' || $lowerReg === 'staf pmi' || strpos($lowerReg, 'staf') !== false || strpos($lowerReg, 'staff') !== false) {
-            $where[] = "(LOWER(p.level) LIKE '%staf%' OR LOWER(p.level) LIKE '%staff%' OR LOWER(p.level) LIKE '%pegawai%' OR LOWER(p.level) LIKE '%karyawan%' OR LOWER(p.registration_type) LIKE '%staf%' OR LOWER(p.registration_type) LIKE '%staff%' OR LOWER(p.registration_type) LIKE '%pegawai%' OR LOWER(p.sub_categories) LIKE '%staf%' OR LOWER(p.sub_categories) LIKE '%staff%' OR LOWER(un.name) LIKE '%staf%' OR LOWER(un.name) LIKE '%staff%' OR LOWER(un.name) LIKE '%pegawai%' OR LOWER(un.name) LIKE '%markas%' OR LOWER(un.level_category) LIKE '%staf%' OR LOWER(un.level_category) LIKE '%staff%' OR LOWER(un.level_category) LIKE '%pegawai%' OR LOWER(un.level_category) LIKE '%markas%')";
-        } else if ($lowerReg === 'pengurus' || $lowerReg === 'pengurus pmi' || strpos($lowerReg, 'pengurus') !== false) {
-            $where[] = "(LOWER(p.level) LIKE '%pengurus%' OR LOWER(p.level) LIKE '%pmi kab%' OR LOWER(p.registration_type) LIKE '%pengurus%' OR LOWER(un.name) LIKE '%pmi kab%' OR LOWER(un.name) LIKE '%pengurus%' OR LOWER(un.level_category) LIKE '%pmi kab%' OR LOWER(un.level_category) LIKE '%pengurus%')";
-        } else if ($lowerReg === 'pmr wira' || $lowerReg === 'wira' || $lowerReg === 'kontingen pmr wira') {
-            $where[] = "(LOWER(p.level) = 'wira' OR LOWER(un.level_category) LIKE '%wira%' OR LOWER(p.registration_type) LIKE '%wira%' OR LOWER(un.name) LIKE '%sma%' OR LOWER(un.name) LIKE '%smk%' OR LOWER(un.name) LIKE 'man %' OR LOWER(un.name) LIKE '% man %')";
-        } else if ($lowerReg === 'pmr madya' || $lowerReg === 'madya' || $lowerReg === 'kontingen pmr madya') {
-            $where[] = "(LOWER(p.level) = 'madya' OR LOWER(un.level_category) LIKE '%madya%' OR LOWER(p.registration_type) LIKE '%madya%' OR LOWER(un.name) LIKE '%smp%' OR LOWER(un.name) LIKE '%mts%')";
-        } else if ($lowerReg === 'pmr mula' || $lowerReg === 'mula' || $lowerReg === 'kontingen pmr mula') {
-            $where[] = "(LOWER(p.level) = 'mula' OR LOWER(un.level_category) LIKE '%mula%' OR LOWER(p.registration_type) LIKE '%mula%' OR LOWER(un.name) LIKE '%sd%' OR LOWER(un.name) LIKE '%mi %')";
-        } else if ($lowerReg === 'peserta') {
-            $where[] = "p.registration_type = 'Peserta'";
-        } else if (strpos($lowerReg, 'wira') !== false || strpos($lowerReg, 'madya') !== false || strpos($lowerReg, 'mula') !== false) {
-            $where[] = "(LOWER(p.level) LIKE ? OR LOWER(p.registration_type) LIKE ?)";
-            $cleanLevel = '%' . str_replace(['pmr ', 'pmr', 'kontingen '], '', $lowerReg) . '%';
-            $params[] = $cleanLevel;
-            $params[] = $cleanLevel;
-        } else {
-            $where[] = "(p.registration_type = ? OR p.level = ?)";
-            $params[] = $registrationType;
-            $params[] = $registrationType;
-        }
+        appendParticipantCategoryFilter($where, $params, $registrationType, 'p', 'un');
     }
     if ($search !== '') {
         $where[] = "(p.full_name LIKE ? OR p.code LIKE ? OR p.nisn LIKE ?)";
@@ -545,35 +561,7 @@ if ($method === 'GET') {
     }
     $registrationType = trim($_GET['registration_type'] ?? $_GET['category'] ?? '');
     if ($registrationType !== '') {
-        $lowerReg = strtolower($registrationType);
-        if ($lowerReg === 'forpis' || strpos($lowerReg, 'forpis') !== false) {
-            $where[] = "(LOWER(p.level) LIKE '%forpis%' OR LOWER(p.registration_type) LIKE '%forpis%' OR LOWER(p.sub_categories) LIKE '%forpis%' OR LOWER(un.name) LIKE '%forpis%' OR LOWER(un.level_category) LIKE '%forpis%')";
-        } else if ($lowerReg === 'ksr' || strpos($lowerReg, 'ksr') !== false) {
-            $where[] = "(LOWER(p.level) LIKE '%ksr%' OR LOWER(p.registration_type) LIKE '%ksr%' OR LOWER(un.name) LIKE '%ksr%' OR LOWER(un.level_category) LIKE '%ksr%')";
-        } else if ($lowerReg === 'tsr' || strpos($lowerReg, 'tsr') !== false) {
-            $where[] = "(LOWER(p.level) LIKE '%tsr%' OR LOWER(p.registration_type) LIKE '%tsr%' OR LOWER(un.name) LIKE '%tsr%' OR LOWER(un.level_category) LIKE '%tsr%')";
-        } else if ($lowerReg === 'staf' || $lowerReg === 'staff' || $lowerReg === 'staf pmi' || strpos($lowerReg, 'staf') !== false || strpos($lowerReg, 'staff') !== false) {
-            $where[] = "(LOWER(p.level) LIKE '%staf%' OR LOWER(p.level) LIKE '%staff%' OR LOWER(p.level) LIKE '%pegawai%' OR LOWER(p.level) LIKE '%karyawan%' OR LOWER(p.registration_type) LIKE '%staf%' OR LOWER(p.registration_type) LIKE '%staff%' OR LOWER(p.registration_type) LIKE '%pegawai%' OR LOWER(p.sub_categories) LIKE '%staf%' OR LOWER(p.sub_categories) LIKE '%staff%' OR LOWER(un.name) LIKE '%staf%' OR LOWER(un.name) LIKE '%staff%' OR LOWER(un.name) LIKE '%pegawai%' OR LOWER(un.name) LIKE '%markas%' OR LOWER(un.level_category) LIKE '%staf%' OR LOWER(un.level_category) LIKE '%staff%' OR LOWER(un.level_category) LIKE '%pegawai%' OR LOWER(un.level_category) LIKE '%markas%')";
-        } else if ($lowerReg === 'pengurus' || $lowerReg === 'pengurus pmi' || strpos($lowerReg, 'pengurus') !== false) {
-            $where[] = "(LOWER(p.level) LIKE '%pengurus%' OR LOWER(p.level) LIKE '%pmi kab%' OR LOWER(p.registration_type) LIKE '%pengurus%' OR LOWER(un.name) LIKE '%pmi kab%' OR LOWER(un.name) LIKE '%pengurus%' OR LOWER(un.level_category) LIKE '%pmi kab%' OR LOWER(un.level_category) LIKE '%pengurus%')";
-        } else if ($lowerReg === 'pmr wira' || $lowerReg === 'wira' || $lowerReg === 'kontingen pmr wira') {
-            $where[] = "(LOWER(p.level) = 'wira' OR LOWER(un.level_category) LIKE '%wira%' OR LOWER(p.registration_type) LIKE '%wira%' OR LOWER(un.name) LIKE '%sma%' OR LOWER(un.name) LIKE '%smk%' OR LOWER(un.name) LIKE 'man %' OR LOWER(un.name) LIKE '% man %')";
-        } else if ($lowerReg === 'pmr madya' || $lowerReg === 'madya' || $lowerReg === 'kontingen pmr madya') {
-            $where[] = "(LOWER(p.level) = 'madya' OR LOWER(un.level_category) LIKE '%madya%' OR LOWER(p.registration_type) LIKE '%madya%' OR LOWER(un.name) LIKE '%smp%' OR LOWER(un.name) LIKE '%mts%')";
-        } else if ($lowerReg === 'pmr mula' || $lowerReg === 'mula' || $lowerReg === 'kontingen pmr mula') {
-            $where[] = "(LOWER(p.level) = 'mula' OR LOWER(un.level_category) LIKE '%mula%' OR LOWER(p.registration_type) LIKE '%mula%' OR LOWER(un.name) LIKE '%sd%' OR LOWER(un.name) LIKE '%mi %')";
-        } else if ($lowerReg === 'peserta') {
-            $where[] = "p.registration_type = 'Peserta'";
-        } else if (strpos($lowerReg, 'wira') !== false || strpos($lowerReg, 'madya') !== false || strpos($lowerReg, 'mula') !== false) {
-            $where[] = "(LOWER(p.level) LIKE ? OR LOWER(p.registration_type) LIKE ?)";
-            $cleanLevel = '%' . str_replace(['pmr ', 'pmr'], '', $lowerReg) . '%';
-            $params[] = $cleanLevel;
-            $params[] = $cleanLevel;
-        } else {
-            $where[] = "(p.registration_type = ? OR p.level = ?)";
-            $params[] = $registrationType;
-            $params[] = $registrationType;
-        }
+        appendParticipantCategoryFilter($where, $params, $registrationType, 'p', 'un');
     }
     if ($search !== '') {
         $where[] = "(p.full_name LIKE ? OR p.code LIKE ? OR p.nisn LIKE ?)";

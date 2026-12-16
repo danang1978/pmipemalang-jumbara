@@ -1279,41 +1279,40 @@ ${rows.map((row, idx) => `
     const pReg = (p.registration_type || '').toUpperCase().trim();
     const pSub = typeof p.sub_categories === 'string' ? p.sub_categories.toUpperCase() : (Array.isArray(p.sub_categories) ? p.sub_categories.join(' ').toUpperCase() : '');
 
-    // 1. Forpis
-    if (pLvl.includes('FORPIS') || pReg.includes('FORPIS') || pSub.includes('FORPIS') || uName.includes('FORPIS') || uCat.includes('FORPIS')) {
-      return 'Forpis';
-    }
-    // 2. KSR
-    if (pLvl.includes('KSR') || pReg.includes('KSR') || uCat.includes('KSR') || uName.includes('KSR')) {
-      return 'KSR';
-    }
-    // 3. TSR
-    if (pLvl.includes('TSR') || pReg.includes('TSR') || uCat.includes('TSR') || uName.includes('TSR')) {
-      return 'TSR';
-    }
-    // 4. Staf PMI
-    if (pLvl.includes('STAF') || pLvl.includes('STAFF') || pReg.includes('STAF') || pReg.includes('STAFF') || pSub.includes('STAF') || pSub.includes('STAFF') ||
-        pLvl.includes('PEGAWAI') || pReg.includes('PEGAWAI') || pLvl.includes('KARYAWAN') ||
-        uName.includes('STAF') || uName.includes('STAFF') || uName.includes('PEGAWAI') || uName.includes('MARKAS') || uCat.includes('STAF') || uCat.includes('PEGAWAI') || uCat.includes('MARKAS')) {
+    // 1. Prioritas Utama: Kolom peserta langsung (mencegah TSR/Forpis bercampur dengan Staf/Pengurus via nama unit)
+    if (pLvl.includes('FORPIS') || pReg.includes('FORPIS') || pSub.includes('FORPIS')) return 'Forpis';
+    if (pLvl.includes('KSR') || pReg.includes('KSR') || pSub.includes('KSR')) return 'KSR';
+    if (pLvl.includes('TSR') || pReg.includes('TSR') || pSub.includes('TSR')) return 'TSR';
+    if (pLvl.includes('STAF') || pLvl.includes('STAFF') || pLvl.includes('PEGAWAI') || pLvl.includes('KARYAWAN') ||
+        pReg.includes('STAF') || pReg.includes('STAFF') || pReg.includes('PEGAWAI') || pSub.includes('STAF') || pSub.includes('STAFF')) {
       return 'Staf PMI';
     }
-    // 5. Pengurus PMI
-    if (pLvl.includes('PENGURUS') || pReg.includes('PENGURUS') || pLvl.includes('PMI KAB') ||
-        uName.includes('PMI KAB') || uName.includes('PENGURUS') || uCat.includes('PMI KAB') || uCat.includes('PENGURUS')) {
+    if (pLvl.includes('PENGURUS') || pLvl.includes('PMI KAB') || pReg.includes('PENGURUS') || pReg.includes('PMI KAB')) {
       return 'Pengurus PMI';
     }
-    // 5. Kontingen PMR Wira
-    if (uCat.includes('WIRA') || pLvl.includes('WIRA') || pReg.includes('WIRA') || uName.includes('SMA') || uName.includes('SMK') || uName.includes('MAN ') || uName.includes('MA ')) {
-      return 'Kontingen PMR Wira';
-    }
-    // 6. Kontingen PMR Madya
-    if (uCat.includes('MADYA') || pLvl.includes('MADYA') || pReg.includes('MADYA') || uName.includes('SMP') || uName.includes('MTS')) {
-      return 'Kontingen PMR Madya';
-    }
-    // PMR Mula fallback (if applicable)
-    if (uCat.includes('MULA') || pLvl.includes('MULA') || pReg.includes('MULA') || uName.includes('SD') || uName.includes('MI ')) {
-      return 'Kontingen PMR Mula';
-    }
+    if (pLvl.includes('WIRA') || pReg.includes('WIRA')) return 'Kontingen PMR Wira';
+    if (pLvl.includes('MADYA') || pReg.includes('MADYA')) return 'Kontingen PMR Madya';
+    if (pLvl.includes('MULA') || pReg.includes('MULA')) return 'Kontingen PMR Mula';
+
+    // 2. Fallback Jenjang Unit Resmi (units.level_category) sebelum memeriksa nama unit
+    if (uCat.includes('FORPIS')) return 'Forpis';
+    if (uCat.includes('KSR')) return 'KSR';
+    if (uCat.includes('TSR')) return 'TSR';
+    if (uCat.includes('STAF') || uCat.includes('STAFF') || uCat.includes('PEGAWAI') || uCat.includes('MARKAS')) return 'Staf PMI';
+    if (uCat.includes('PENGURUS') || uCat.includes('PMI KAB')) return 'Pengurus PMI';
+    if (uCat.includes('WIRA')) return 'Kontingen PMR Wira';
+    if (uCat.includes('MADYA')) return 'Kontingen PMR Madya';
+    if (uCat.includes('MULA')) return 'Kontingen PMR Mula';
+
+    // 3. Fallback Nama Unit Sekolah / Unsur
+    if (uName.includes('FORPIS')) return 'Forpis';
+    if (uName.includes('KSR')) return 'KSR';
+    if (uName.includes('TSR')) return 'TSR';
+    if (uName.includes('STAF') || uName.includes('STAFF') || uName.includes('PEGAWAI') || uName.includes('MARKAS')) return 'Staf PMI';
+    if (uName.includes('PMI KAB') || uName.includes('PENGURUS')) return 'Pengurus PMI';
+    if (uName.includes('SMA') || uName.includes('SMK') || uName.includes('MAN ') || uName.includes('MA ')) return 'Kontingen PMR Wira';
+    if (uName.includes('SMP') || uName.includes('MTS')) return 'Kontingen PMR Madya';
+    if (uName.includes('SD') || uName.includes('MI ')) return 'Kontingen PMR Mula';
     return 'Kontingen PMR Wira';
   },
 
