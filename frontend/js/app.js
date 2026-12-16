@@ -7525,7 +7525,7 @@ const App = {
               <tr>
                 <th class="col-code">Kode</th>
                 <th class="col-name">Nama Pendaftar</th>
-                <th class="col-unit">Unit PMR</th>
+                <th class="col-unit">Unit</th>
                 <th class="col-category">Kategori / Tingkat</th>
                 <th class="col-blood">Gol.</th>
                 <th class="col-doc">Surat Tugas</th>
@@ -8857,7 +8857,7 @@ const App = {
             <thead>
               <tr>
                 <th style="min-width: 180px;">Kode & Nama Peserta</th>
-                <th style="min-width: 130px;">Unit PMR</th>
+                <th style="min-width: 130px;">Unit</th>
                 <th style="min-width: 140px; white-space: nowrap;">🟢 Jam Masuk (Check-In)</th>
                 <th style="min-width: 140px; white-space: nowrap;">🔴 Jam Keluar (Check-Out)</th>
                 <th style="min-width: 100px; white-space: nowrap;">⏱️ Durasi</th>
@@ -9694,7 +9694,7 @@ const App = {
               <thead>
                 <tr>
                   <th style="width: 60px; text-align: center;">Rank</th>
-                  <th>Unit PMR</th>
+                  <th>Unit</th>
                   <th>Skor per Kegiatan</th>
                   <th style="width: 100px; text-align: center;">Kegiatan</th>
                   <th style="width: 100px; text-align: center;">Rata-rata</th>
