@@ -181,6 +181,73 @@ const App = {
     }, { passive: true });
   },
 
+  resolveAssetUrl(u) {
+    if (!u || typeof u !== 'string') return '';
+    if (/^(data:|blob:|https?:\/\/|\/)/i.test(u)) return u;
+    const base = (typeof window !== 'undefined' && window.APP_BASE_URL) ? window.APP_BASE_URL : '/';
+    return base.replace(/\/$/, '') + '/' + u.replace(/^\/+/, '');
+  },
+
+  buildRegistrationFormHeaderHtml(s = this.appSettings || {}, isPrint = false) {
+    const kopUrl = this.resolveAssetUrl(s.app_kop || '');
+    if (kopUrl) {
+      return `<img src="${Utils.escapeHtml(kopUrl)}" alt="Kop Surat Resmi PMI" style="width: 100%; max-width: 100%; max-height: 150px; height: auto; object-fit: contain; display: block; margin: 0 auto 10px auto;">`;
+    }
+    const pmiLogoUrl = this.resolveAssetUrl(s.app_logo || 'frontend/images/logo-pmi.svg');
+    const orgName = (s.organizer_name || 'PALANG MERAH INDONESIA (PMI) KABUPATEN').toUpperCase();
+    const appName = (s.app_name || 'PANITIA PELAKSANA JUMBARA PMR TINGKAT KABUPATEN 2026').toUpperCase();
+    const email = s.contact_email || 'sekretariat@jumbara-pmi.or.id';
+    const logoDim = isPrint ? '70px' : '65px';
+    return `
+      <div style="display: flex; align-items: center; justify-content: center; gap: 15px; border-bottom: 3px double #dc2626; padding-bottom: 10px; margin-bottom: 15px;">
+        <img src="${Utils.escapeHtml(pmiLogoUrl)}" style="width: ${logoDim}; height: ${logoDim}; object-fit: contain;">
+        <div style="text-align: center;">
+          <h2 style="margin: 0; font-size: ${isPrint ? '15pt' : '14pt'}; color: #1e293b; font-weight: 800; letter-spacing: 0.5px;">${Utils.escapeHtml(orgName)}</h2>
+          <h3 style="margin: 3px 0 0 0; font-size: ${isPrint ? '12pt' : '11.5pt'}; color: #dc2626; font-weight: 700;">${Utils.escapeHtml(appName)}</h3>
+          <p style="margin: 3px 0 0 0; font-size: ${isPrint ? '8.5pt' : '8pt'}; color: #475569;">Sekretariat: ${Utils.escapeHtml(s.contact_address || 'Markas PMI Kabupaten')} | Email: ${Utils.escapeHtml(email)}</p>
+        </div>
+      </div>
+    `;
+  },
+
+  buildBiodataKopHtml(s = this.appSettings || {}, regCode = '-') {
+    const kopUrl = this.resolveAssetUrl(s.app_kop || '');
+    if (kopUrl) {
+      return `
+        <div class="biodata-kop-custom" style="width: 100%; margin-bottom: 6px;">
+          <img src="${Utils.escapeHtml(kopUrl)}" alt="Kop Surat Resmi PMI" style="width: 100%; max-width: 100%; max-height: 120px; height: auto; object-fit: contain; display: block; margin: 0 auto;">
+        </div>
+        <div style="display: flex; justify-content: flex-end; margin-bottom: 6px;">
+          <div class="biodata-reg-box">
+            <div class="biodata-reg-lbl">NO. REGISTRASI</div>
+            <div class="biodata-reg-val">${Utils.escapeHtml(regCode || '-')}</div>
+          </div>
+        </div>
+      `;
+    }
+    const pmiLogo = this.resolveAssetUrl(s.app_logo || 'frontend/images/logo-pmi.svg');
+    const organizerName = s.organizer_name || 'PMI KABUPATEN PEMALANG';
+    const addressDesc = s.event_location_address || s.contact_address || 'Jl. Gatot Subroto No. 23, Bojongbata, Pemalang';
+    const contactDesc = s.contact_wa || s.contact_phone || '(021) 555-PMR-2026';
+    return `
+      <div class="biodata-sheet-kop">
+        <div class="biodata-kop-brand">
+          <img src="${Utils.escapeHtml(pmiLogo)}" class="biodata-kop-logo" alt="Logo PMI" onerror="this.src='frontend/images/logo-pmi.svg'">
+          <div class="biodata-kop-text">
+            <div class="biodata-kop-title">PALANG MERAH INDONESIA</div>
+            <div class="biodata-kop-sub">${Utils.escapeHtml((organizerName || 'KABUPATEN PEMALANG').toUpperCase())}</div>
+            <div class="biodata-kop-desc">${Utils.escapeHtml(addressDesc)} • Telp/WA: ${Utils.escapeHtml(contactDesc)}</div>
+          </div>
+        </div>
+        <div class="biodata-reg-box">
+          <div class="biodata-reg-lbl">NO. REGISTRASI</div>
+          <div class="biodata-reg-val">${Utils.escapeHtml(regCode || '-')}</div>
+        </div>
+      </div>
+      <div class="biodata-kop-divider"></div>
+    `;
+  },
+
   async loadSettings() {
     try {
       const settings = await API.getSettings();
@@ -287,6 +354,19 @@ const App = {
 
     // 4. Dynamic Hero Registration Badge & Action Buttons Update
     this.updateHeroRegistrationStatus();
+
+    // 4b. Sync Kop Surat on Register Modal if present
+    const regModalKopBox = document.getElementById('registerModalKopBox');
+    if (regModalKopBox) {
+      const kopUrl = this.resolveAssetUrl(s.app_kop || '');
+      if (kopUrl) {
+        regModalKopBox.innerHTML = `
+          <div style="text-align: center; margin-bottom: 1rem;">
+            <img src="${Utils.escapeHtml(kopUrl)}" alt="Kop Surat Resmi PMI" style="width: 100%; max-width: 100%; max-height: 140px; height: auto; object-fit: contain; display: block; margin: 0 auto; border-radius: 4px;">
+          </div>
+        `;
+      }
+    }
 
     // 5. Re-render loaded mobile ID cards so they match latest DB template & slider layout
     if (this.currentParticipantCardData) {
@@ -11073,10 +11153,10 @@ const App = {
                 <span style="font-size: 0.7rem; background: #fef3c7; color: #92400e; padding: 2px 7px; border-radius: 4px; font-weight: 700;">JPG / PNG</span>
               </div>
               <div style="display: flex; align-items: center; gap: 0.85rem; margin-bottom: 0.85rem; background: #f8fafc; padding: 0.75rem; border-radius: 8px; border: 1px dashed #cbd5e1;">
-                <img id="kopPreviewImg" src="${s.app_kop || s.app_logo || 'frontend/images/logo-pmi.svg'}" alt="Preview Kop Surat" style="height: 48px; max-width: 110px; object-fit: contain; background: white; padding: 3px; border-radius: 6px; border: 1px solid #e2e8f0; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
+                <img id="kopPreviewImg" src="${this.resolveAssetUrl(s.app_kop) || 'frontend/images/logo-pmi.svg'}" alt="Preview Kop Surat" style="height: 48px; max-width: 130px; object-fit: contain; background: white; padding: 3px; border-radius: 6px; border: 1px solid #e2e8f0; box-shadow: 0 1px 2px rgba(0,0,0,0.05); ${s.app_kop ? '' : 'opacity: 0.45;'}">
                 <div style="overflow: hidden; flex: 1;">
                   <small style="color: #64748b; font-size: 0.72rem; display: block; font-weight: 600;">Kop Surat Aktif:</small>
-                  <code style="font-size: 0.75rem; word-break: break-all; color: #334155;">${s.app_kop ? Utils.escapeHtml(s.app_kop) : '(Teks Kop Default)'}</code>
+                  <code style="font-size: 0.75rem; word-break: break-all; color: #334155;">${s.app_kop ? Utils.escapeHtml(s.app_kop) : '(Belum ada gambar Kop Surat diunggah)'}</code>
                 </div>
               </div>
               <div class="form-group" style="margin-bottom: 0.85rem;">
@@ -14852,7 +14932,10 @@ const App = {
     this.openModal('biodataPrintModal');
 
     try {
-      const p = await API.getParticipantIDCard(id);
+      const [, p] = await Promise.all([
+        this.loadSettings(),
+        API.getParticipantIDCard(id)
+      ]);
       if (!p) throw new Error('Data peserta tidak ditemukan');
 
       if (stLink) {
@@ -14866,11 +14949,7 @@ const App = {
       }
 
       const s = this.appSettings || {};
-      const pmiLogo = s.app_logo || 'frontend/images/logo-pmi.svg';
-      const organizerName = s.organizer_name || 'PMI KABUPATEN PEMALANG';
       const eventYear = s.event_year || (s.event_dates ? s.event_dates.substring(0, 4) : '2026');
-      const addressDesc = s.event_location_address || s.contact_address || 'Jl. Gatot Subroto No. 23, Bojongbata, Pemalang';
-      const contactDesc = s.contact_wa || s.contact_phone || '(021) 555-PMR-2026';
       
       let levelCat = p.level_category || '';
       if (!levelCat) {
@@ -14923,22 +15002,8 @@ const App = {
 
         html = `
         <div class="biodata-sheet">
-          <!-- Kop Surat Resmi PMI (Logo dari Pengaturan) -->
-          <div class="biodata-sheet-kop">
-            <div class="biodata-kop-brand">
-              <img src="${pmiLogo}" class="biodata-kop-logo" alt="Logo PMI" onerror="this.src='frontend/images/logo-pmi.svg'">
-              <div class="biodata-kop-text">
-                <div class="biodata-kop-title">PALANG MERAH INDONESIA</div>
-                <div class="biodata-kop-sub">${Utils.escapeHtml((organizerName || 'KABUPATEN PEMALANG').toUpperCase())}</div>
-                <div class="biodata-kop-desc">${Utils.escapeHtml(addressDesc)} • Telp/WA: ${Utils.escapeHtml(contactDesc)}</div>
-              </div>
-            </div>
-            <div class="biodata-reg-box">
-              <div class="biodata-reg-lbl">NO. REGISTRASI</div>
-              <div class="biodata-reg-val">${Utils.escapeHtml(p.code || '-')}</div>
-            </div>
-          </div>
-          <div class="biodata-kop-divider"></div>
+          <!-- Kop Surat Resmi PMI (Diambil dari Data Kop Pengaturan) -->
+          ${this.buildBiodataKopHtml(s, p.code)}
 
           <!-- Judul Formulir Resmi PMI -->
           <div class="biodata-sheet-title-box">
@@ -15040,22 +15105,8 @@ const App = {
       } else {
         html = `
         <div class="biodata-sheet">
-          <!-- Kop Surat Resmi PMI (Logo dari Pengaturan) -->
-          <div class="biodata-sheet-kop">
-            <div class="biodata-kop-brand">
-              <img src="${pmiLogo}" class="biodata-kop-logo" alt="Logo PMI" onerror="this.src='frontend/images/logo-pmi.svg'">
-              <div class="biodata-kop-text">
-                <div class="biodata-kop-title">PALANG MERAH INDONESIA</div>
-                <div class="biodata-kop-sub">${Utils.escapeHtml((organizerName || 'KABUPATEN PEMALANG').toUpperCase())}</div>
-                <div class="biodata-kop-desc">${Utils.escapeHtml(addressDesc)} • Telp/WA: ${Utils.escapeHtml(contactDesc)}</div>
-              </div>
-            </div>
-            <div class="biodata-reg-box">
-              <div class="biodata-reg-lbl">NO. REGISTRASI</div>
-              <div class="biodata-reg-val">${Utils.escapeHtml(p.code || '-')}</div>
-            </div>
-          </div>
-          <div class="biodata-kop-divider"></div>
+          <!-- Kop Surat Resmi PMI (Diambil dari Data Kop Pengaturan) -->
+          ${this.buildBiodataKopHtml(s, p.code)}
 
           <!-- Judul Formulir Resmi PMI -->
           <div class="biodata-sheet-title-box">
@@ -17683,7 +17734,9 @@ const App = {
     if (!container) container = document.getElementById('mainContainer');
     if (!container) return;
 
-    const s = this.appSettings;
+    await this.loadSettings();
+    const s = this.appSettings || {};
+    const kopUrl = this.resolveAssetUrl(s.app_kop || '');
     let opts = { units: [], religions: [], blood_types: [], genders: [], levels: [], disability_statuses: [], disability_types: [] };
     try {
       opts = await API.getOptions();
@@ -17736,18 +17789,18 @@ const App = {
     container.innerHTML = `
       <div class="panel-card" style="max-width: 900px; margin: 0 auto 2rem auto;">
         
-        <!-- KOP SURAT RESMI (LANGSUNG DITAMPILKAN TANPA CARD) -->
-        ${s.app_kop ? `
+        <!-- KOP SURAT RESMI (LANGSUNG DITAMPILKAN DARI DATA KOP) -->
+        ${kopUrl ? `
           <div style="text-align: center; margin-bottom: 1.25rem;">
-            <img src="${Utils.escapeHtml(s.app_kop)}" alt="Kop Surat Resmi PMI" style="max-width: 100%; height: auto; display: block; margin: 0 auto; border-radius: 4px;">
+            <img src="${Utils.escapeHtml(kopUrl)}" alt="Kop Surat Resmi PMI" style="width: 100%; max-width: 100%; max-height: 150px; height: auto; object-fit: contain; display: block; margin: 0 auto; border-radius: 4px;">
           </div>
         ` : `
           <div style="text-align: center; padding: 0.25rem 0 0.85rem 0; margin-bottom: 1rem;">
             <div style="display: inline-flex; align-items: center; justify-content: center; gap: 1.25rem; flex-wrap: wrap; margin-bottom: 0.5rem;">
-              <img src="${Utils.escapeHtml(s.app_logo || 'frontend/images/logo-pmi.svg')}" alt="Logo PMI" style="height: 56px; max-height: 56px; width: auto; object-fit: contain;">
+              <img src="${Utils.escapeHtml(this.resolveAssetUrl(s.app_logo || 'frontend/images/logo-pmi.svg'))}" alt="Logo PMI" style="height: 56px; max-height: 56px; width: auto; object-fit: contain;">
               ${s.event_logo ? `
                 <div style="width: 1.5px; height: 38px; background: #cbd5e1;"></div>
-                <img src="${Utils.escapeHtml(s.event_logo)}" alt="Logo Jumbara" style="height: 56px; max-height: 56px; width: auto; object-fit: contain;">
+                <img src="${Utils.escapeHtml(this.resolveAssetUrl(s.event_logo))}" alt="Logo Jumbara" style="height: 56px; max-height: 56px; width: auto; object-fit: contain;">
               ` : ''}
             </div>
             <div style="font-size: 0.82rem; font-weight: 800; color: #dc2626; letter-spacing: 0.5px; text-transform: uppercase;">
@@ -18505,6 +18558,7 @@ const App = {
       }
     }
 
+    await this.loadSettings();
     const s = this.appSettings || {};
     const todayStr = new Date().toLocaleDateString('id-ID', {
       day: 'numeric',
@@ -18512,18 +18566,7 @@ const App = {
       year: 'numeric'
     });
 
-    const logoHtml = s.app_kop
-      ? `<img src="${Utils.escapeHtml(s.app_kop)}" style="max-width: 100%; height: auto; display: block; margin: 0 auto 10px auto;">`
-      : `
-        <div style="display: flex; align-items: center; justify-content: center; gap: 15px; border-bottom: 3px double #dc2626; padding-bottom: 10px; margin-bottom: 15px;">
-          <img src="${Utils.escapeHtml(s.app_logo || 'frontend/images/logo-pmi.svg')}" style="width: 65px; height: 65px; object-fit: contain;">
-          <div style="text-align: center;">
-            <h2 style="margin: 0; font-size: 14pt; color: #1e293b; font-weight: 800; letter-spacing: 0.5px;">PALANG MERAH INDONESIA (PMI) KABUPATEN</h2>
-            <h3 style="margin: 3px 0 0 0; font-size: 11.5pt; color: #dc2626; font-weight: 700;">PANITIA PELAKSANA JUMBARA PMR TINGKAT KABUPATEN 2026</h3>
-            <p style="margin: 3px 0 0 0; font-size: 8pt; color: #475569;">Sekretariat: Markas PMI Kabupaten | Email: sekretariat@jumbara-pmi.or.id</p>
-          </div>
-        </div>
-      `;
+    const logoHtml = this.buildRegistrationFormHeaderHtml(s, false);
 
     const pdfDiv = document.createElement('div');
     pdfDiv.style.padding = '15px';
@@ -18678,7 +18721,7 @@ const App = {
     }
   },
 
-  printRegistrationFormPDF(participantData) {
+  async printRegistrationFormPDF(participantData) {
     if (!participantData) {
       participantData = this.lastRegisteredParticipant;
     }
@@ -18687,12 +18730,14 @@ const App = {
       return;
     }
 
-    const s = this.appSettings || {};
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
       alert('Pop-up blocker aktif. Harap izinkan pop-up browser untuk mengunduh PDF.');
       return;
     }
+
+    await this.loadSettings();
+    const s = this.appSettings || {};
 
     const todayStr = new Date().toLocaleDateString('id-ID', {
       day: 'numeric',
@@ -18700,18 +18745,7 @@ const App = {
       year: 'numeric'
     });
 
-    const logoHtml = s.app_kop
-      ? `<img src="${Utils.escapeHtml(s.app_kop)}" style="max-width: 100%; height: auto; display: block; margin: 0 auto 10px auto;">`
-      : `
-        <div style="display: flex; align-items: center; justify-content: center; gap: 15px; border-bottom: 3px double #dc2626; padding-bottom: 10px; margin-bottom: 15px;">
-          <img src="${Utils.escapeHtml(s.app_logo || 'frontend/images/logo-pmi.svg')}" style="width: 70px; height: 70px; object-fit: contain;">
-          <div style="text-align: center;">
-            <h2 style="margin: 0; font-size: 15pt; color: #1e293b; font-weight: 800; letter-spacing: 0.5px;">PALANG MERAH INDONESIA (PMI) KABUPATEN</h2>
-            <h3 style="margin: 3px 0 0 0; font-size: 12pt; color: #dc2626; font-weight: 700;">PANITIA PELAKSANA JUMBARA PMR TINGKAT KABUPATEN 2026</h3>
-            <p style="margin: 3px 0 0 0; font-size: 8.5pt; color: #475569;">Sekretariat: Markas PMI Kabupaten | Email: sekretariat@jumbara-pmi.or.id</p>
-          </div>
-        </div>
-      `;
+    const logoHtml = this.buildRegistrationFormHeaderHtml(s, true);
 
     const htmlContent = `
       <!DOCTYPE html>
@@ -21160,14 +21194,15 @@ const App = {
     const certNo = p.certificate_number || (cfg.piagam_number_format || '{NO}/02.05/JUMTEK-II/IX/2025').replace('{NO}', '0001');
 
     const roleText = (p.level ? 'PESERTA ' + p.level : (Array.isArray(p.sub_categories) ? p.sub_categories.join(' / ') : (p.sub_categories || 'PESERTA'))).toUpperCase();
+    const headerKopUrl = this.resolveAssetUrl(cfg.piagam_header_logo || this.appSettings?.app_kop || '');
 
     return `
       <div class="piagam-paper" id="piagamCard_${p.id}" style="width: 210mm; min-height: 297mm; padding: 0 0 15mm 0; background: #ffffff; color: #000000; font-family: 'Trebuchet MS', 'Segoe UI', Arial, sans-serif; border: 1px solid #cbd5e1; box-shadow: 0 5px 25px rgba(0,0,0,0.18); margin: 0 auto; position: relative; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; transform-origin: top center;">
         
-        ${cfg.piagam_header_logo ? `
-          <!-- Custom Kop Gambar Uploaded (Full Width Edge-to-Edge Mentok Atas) -->
+        ${headerKopUrl ? `
+          <!-- Custom Kop Gambar Uploaded (Diambil dari Piagam Header atau Data Kop Pengaturan) -->
           <div style="width: 100%; margin: 0 0 20px 0; padding: 0; line-height: 0; overflow: hidden;">
-            <img src="${cfg.piagam_header_logo}" style="width: 100%; height: auto; display: block; object-fit: contain;">
+            <img src="${Utils.escapeHtml(headerKopUrl)}" style="width: 100%; max-height: 160px; height: auto; display: block; object-fit: contain;">
           </div>
         ` : `
           <!-- Official PMI Top Red Header Banner -->
@@ -21176,11 +21211,11 @@ const App = {
 
         <div style="padding: 0 18mm; flex: 1; display: flex; flex-direction: column; justify-content: space-between; text-align: center;">
           
-          ${!cfg.piagam_header_logo ? `
+          ${!headerKopUrl ? `
             <!-- Default Logo & Header Palang Merah Indonesia -->
             <div style="text-align: center; margin-bottom: 25px; position: relative;">
               <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;">
-                <img src="${(this.appSettings && this.appSettings.app_logo) || 'frontend/images/logo-pmi.svg'}" style="height: 65px; margin-bottom: 4px; object-fit: contain;">
+                <img src="${this.resolveAssetUrl((this.appSettings && this.appSettings.app_logo) || 'frontend/images/logo-pmi.svg')}" style="height: 65px; margin-bottom: 4px; object-fit: contain;">
                 <span style="font-family: 'Trebuchet MS', sans-serif; font-weight: 700; font-size: 13pt; color: #000000; letter-spacing: 0.5px;">Palang Merah Indonesia</span>
               </div>
             </div>
