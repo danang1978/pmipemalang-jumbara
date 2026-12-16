@@ -334,15 +334,17 @@ const App = {
 
     // 2. Dynamic PMI Logo Update from Database
     if (s.app_logo) {
+      const pmiLogoResolved = this.resolveAssetUrl(s.app_logo);
       document.querySelectorAll('.navbar-logo-pmi, .footer-logo, .login-logo-pmi').forEach(img => {
-        img.src = s.app_logo;
+        if (pmiLogoResolved) img.src = pmiLogoResolved;
       });
     }
 
     // Dynamic Logo Kegiatan Jumbara Update from Database
-    if (s.event_logo) {
+    const eventLogoResolved = this.resolveAssetUrl(s.event_logo || 'frontend/images/logo-jumbara-xii.png');
+    if (eventLogoResolved) {
       document.querySelectorAll('.navbar-logo-jumbara, .login-logo-jumbara, .jkn-header-logo-img').forEach(img => {
-        img.src = s.event_logo;
+        img.src = eventLogoResolved;
       });
     }
 
@@ -3431,10 +3433,10 @@ const App = {
             <div class="jkn-top-bar">
               <div class="jkn-brand">
                 <div class="jkn-logo-emblem">
-                  <img src="${this.appSettings.event_logo || 'frontend/images/logo-jumbara-xii.png'}" 
+                  <img src="${this.resolveAssetUrl(this.appSettings.event_logo || 'frontend/images/logo-jumbara-xii.png')}" 
                        alt="Logo Kegiatan Jumbara" 
-                       class="jkn-header-logo-img navbar-logo-jumbara"
-                       onerror="this.onerror=null; this.src='${this.appSettings.app_logo || 'frontend/images/logo-pmi.svg'}';">
+                       class="jkn-header-logo-img"
+                       onerror="this.onerror=null; this.src='${this.resolveAssetUrl('frontend/images/logo-jumbara-xii.png')}';">
                 </div>
                 <div class="jkn-brand-info">
                   <span class="jkn-brand-title">${Utils.escapeHtml(this.appSettings.app_name || 'JUMBARA PMR')} <span class="jkn-brand-badge">PMR</span></span>
@@ -4476,10 +4478,10 @@ const App = {
             <div class="jkn-top-bar">
               <div class="jkn-brand">
                 <div class="jkn-logo-emblem">
-                  <img src="${this.appSettings.event_logo || 'frontend/images/logo-jumbara-xii.png'}" 
+                  <img src="${this.resolveAssetUrl(this.appSettings.event_logo || 'frontend/images/logo-jumbara-xii.png')}" 
                        alt="Logo Kegiatan Jumbara" 
-                       class="jkn-header-logo-img navbar-logo-jumbara"
-                       onerror="this.onerror=null; this.src='${this.appSettings.app_logo || 'frontend/images/logo-pmi.svg'}';">
+                       class="jkn-header-logo-img"
+                       onerror="this.onerror=null; this.src='${this.resolveAssetUrl('frontend/images/logo-jumbara-xii.png')}';">
                 </div>
                 <div class="jkn-brand-info">
                   <span class="jkn-brand-title">${portalHeaderTitle} <span class="jkn-brand-badge" style="background: rgba(16,185,129,0.3); color: #a7f3d0; border-color: #34d399;">RESMI</span></span>
@@ -4981,10 +4983,10 @@ const App = {
             <div class="jkn-top-bar">
               <div class="jkn-brand">
                 <div class="jkn-logo-emblem">
-                  <img src="${this.appSettings.event_logo || 'frontend/images/logo-jumbara-xii.png'}" 
+                  <img src="${this.resolveAssetUrl(this.appSettings.event_logo || 'frontend/images/logo-jumbara-xii.png')}" 
                        alt="Logo Kegiatan Jumbara" 
-                       class="jkn-header-logo-img navbar-logo-jumbara"
-                       onerror="this.onerror=null; this.src='${this.appSettings.app_logo || 'frontend/images/logo-pmi.svg'}';">
+                       class="jkn-header-logo-img"
+                       onerror="this.onerror=null; this.src='${this.resolveAssetUrl('frontend/images/logo-jumbara-xii.png')}';">
                 </div>
                 <div class="jkn-brand-info">
                   <span class="jkn-brand-title">PORTAL PENILAI <span class="jkn-brand-badge" style="background: rgba(99,102,241,0.35); color: #e0e7ff; border-color: #818cf8;">JURI</span></span>
@@ -5512,10 +5514,10 @@ const App = {
             <div class="jkn-top-bar">
               <div class="jkn-brand">
                 <div class="jkn-logo-emblem">
-                  <img src="${this.appSettings.event_logo || 'frontend/images/logo-jumbara-xii.png'}" 
+                  <img src="${this.resolveAssetUrl(this.appSettings.event_logo || 'frontend/images/logo-jumbara-xii.png')}" 
                        alt="Logo Kegiatan Jumbara" 
-                       class="jkn-header-logo-img navbar-logo-jumbara"
-                       onerror="this.onerror=null; this.src='${this.appSettings.app_logo || 'frontend/images/logo-pmi.svg'}';">
+                       class="jkn-header-logo-img"
+                       onerror="this.onerror=null; this.src='${this.resolveAssetUrl('frontend/images/logo-jumbara-xii.png')}';">
                 </div>
                 <div class="jkn-brand-info">
                   <span class="jkn-brand-title">PORTAL PANITIA <span class="jkn-brand-badge" style="background: rgba(220,38,38,0.35); color: #fee2e2; border-color: #f87171;">OPERASIONAL</span></span>
@@ -15657,8 +15659,8 @@ const App = {
       ...(customSettings || {})
     };
 
-    const appLogo = s.app_logo || this.appSettings?.app_logo || 'uploads/logo_1791009905.jpg' || 'frontend/images/logo-pmi.svg';
-    const eventLogo = s.event_logo || this.appSettings?.event_logo || 'frontend/images/logo-jumbara-xii.png';
+    const appLogo = this.resolveAssetUrl(s.app_logo || this.appSettings?.app_logo || 'uploads/logo_1791009905.jpg' || 'frontend/images/logo-pmi.svg');
+    const eventLogo = this.resolveAssetUrl(s.event_logo || this.appSettings?.event_logo || 'frontend/images/logo-jumbara-xii.png');
 
     const catY = parseInt(s.idcard_cat_y ?? 138, 10);
     const photoX = parseInt(s.idcard_photo_x ?? 0, 10);
@@ -15805,7 +15807,7 @@ const App = {
           <div class="pmi-card-top-header">
             <div class="pmi-event-brand">
               <div class="pmi-event-logo">
-                ${eventLogo ? `<img src="${eventLogo}" alt="Logo Kegiatan" style="width: 38px; height: 34px; object-fit: contain;">` : `
+                ${eventLogo ? `<img src="${eventLogo}" alt="Logo Kegiatan" style="width: 38px; height: 34px; object-fit: contain;" onerror="this.onerror=null; this.src='${this.resolveAssetUrl('frontend/images/logo-jumbara-xii.png')}';">` : `
                 <svg width="38" height="34" viewBox="0 0 100 80">
                   <path d="M10,40 Q30,10 60,30 T90,40 Q60,70 30,50 Z" fill="#ea580c" opacity="0.9" />
                   <path d="M15,40 C30,20 50,20 65,40 C50,60 30,60 15,40 Z" fill="#0284c7" />

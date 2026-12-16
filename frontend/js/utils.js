@@ -584,8 +584,8 @@ const Utils = {
     Promise.all([
       getQRDataUrl().then(qrSrc => loadImg(qrSrc).then(img => img || loadImg(this.getQRCodeUrl(code, 450)))),
       loadImg(photoUrl).then(img => (img || photoUrl === fallbackAvatarUrl) ? img : loadImg(fallbackAvatarUrl)),
-      loadImg(appLogoUrl),
-      loadImg(eventLogoUrl),
+      loadImg(appLogoUrl).then(img => img || loadImg(resolveAssetUrl('frontend/images/logo-pmi.svg'))),
+      loadImg(eventLogoUrl).then(img => img || loadImg(resolveAssetUrl('frontend/images/logo-jumbara-xii.png'))),
       loadImg(templateBgUrl)
     ]).then(([qrImg, photoImg, appLogoImg, eventLogoImg, templateImg]) => {
       const canvas = document.createElement('canvas');

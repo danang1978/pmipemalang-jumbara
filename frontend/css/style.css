@@ -3703,13 +3703,20 @@ html, body {
     overflow: hidden !important;
     text-overflow: ellipsis !important;
   }
-  .navbar-logo-jumbara,
-  .logo-divider {
-    display: none !important;
+  .brand-logos .navbar-logo-jumbara {
+    display: inline-block !important;
+    height: 28px !important;
+    max-height: 28px !important;
+    max-width: 55px !important;
+    width: auto !important;
+  }
+  .brand-logos .logo-divider {
+    display: inline-block !important;
+    height: 20px !important;
   }
   .navbar-logo-pmi {
-    height: 32px !important;
-    max-height: 32px !important;
+    height: 28px !important;
+    max-height: 28px !important;
     width: auto !important;
   }
 
@@ -4110,15 +4117,24 @@ body.has-mobile-portal #mainContainer {
   }
 
   .navbar-logo-pmi {
-    height: 32px !important;
-    max-height: 32px !important;
+    height: 28px !important;
+    max-height: 28px !important;
     width: auto !important;
     object-fit: contain;
   }
 
-  .navbar-logo-jumbara,
-  .logo-divider {
-    display: none !important;
+  .brand-logos .navbar-logo-jumbara {
+    display: inline-block !important;
+    height: 28px !important;
+    max-height: 28px !important;
+    max-width: 55px !important;
+    width: auto !important;
+    object-fit: contain;
+  }
+
+  .brand-logos .logo-divider {
+    display: inline-block !important;
+    height: 20px !important;
   }
 
   .brand-text {
@@ -5764,7 +5780,7 @@ body.has-dashboard #floatingFeedbackBtn,
   width: 100%;
   height: 100%;
   object-fit: contain;
-  display: block;
+  display: block !important;
 }
 
 .jkn-brand-title {
