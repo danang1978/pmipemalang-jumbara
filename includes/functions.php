@@ -505,7 +505,7 @@ if (!function_exists('saveBase64File')) {
         if (!$fileData || strpos($fileData, 'data:') !== 0) {
             return null;
         }
-        if (!preg_match('/^data:([^;]+);base64,(.+)$/', $fileData, $matches)) {
+        if (!preg_match('/^data:([^;,]+)(?:;[^,]*)?;base64,(.+)$/', $fileData, $matches)) {
             return null;
         }
 

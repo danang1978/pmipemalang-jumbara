@@ -7721,7 +7721,7 @@ const App = {
                   <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
                     <div>
                       <label class="form-label" style="font-size: 0.8rem; font-weight: 700;">File Gambar Template (PNG / JPG):</label>
-                      <input type="file" id="idCardTemplateFileInput" accept="image/*" class="form-control" style="font-size: 0.82rem;" onchange="App.previewIDCardTemplateFile(event)">
+                      <input type="file" id="idCardTemplateFileInput" accept="image/*" class="form-control" style="font-size: 0.82rem;" onclick="this.value = null;" onchange="App.previewIDCardTemplateFile(event)">
                       ${s.idcard_template ? `
                         <div style="margin-top: 0.4rem; display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
                           <span style="font-size: 0.72rem; font-weight: 700; color: #15803d; background: #dcfce7; padding: 2px 8px; border-radius: 999px;">
@@ -11002,7 +11002,7 @@ const App = {
 
           <!-- Upload Form New Jumbotron Image -->
           <div style="display: flex; gap: 0.75rem; align-items: center; background: white; padding: 0.85rem; border-radius: 8px; border: 1px solid #e2e8f0; flex-wrap: wrap;">
-            <input type="file" id="jumbotronFileInput" accept="image/jpeg,image/png,image/webp" style="font-size: 0.85rem; flex: 1; min-width: 220px;">
+            <input type="file" id="jumbotronFileInput" accept="image/jpeg,image/png,image/webp" onclick="this.value = null;" style="font-size: 0.85rem; flex: 1; min-width: 220px;">
             <button type="button" class="btn btn-primary btn-sm" onclick="App.handleUploadJumbotronBanner()" style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; font-weight: 600; border-radius: 6px;">
               <i class="fa-solid fa-cloud-arrow-up"></i> Unggah Banner Baru (JPG/PNG)
             </button>
@@ -11068,7 +11068,7 @@ const App = {
               </div>
               <div class="form-group" style="margin-bottom: 0.85rem;">
                 <label style="font-size: 0.78rem; font-weight: 600; color: #475569; display: block; margin-bottom: 0.3rem;">Pilih File Logo Baru (JPG / PNG):</label>
-                <input type="file" id="logoFileInput" accept="image/jpeg,image/png,image/webp,image/svg+xml" onchange="App.handlePreviewSettingFile('logo', this)" style="font-size: 0.82rem; width: 100%;">
+                <input type="file" id="logoFileInput" accept="image/jpeg,image/png,image/webp,image/svg+xml" onclick="this.value = null;" onchange="App.handlePreviewSettingFile('logo', this)" style="font-size: 0.82rem; width: 100%;">
               </div>
             </div>
             <div style="display: flex; gap: 0.5rem; border-top: 1px solid #f1f5f9; padding-top: 0.75rem;">
@@ -11099,7 +11099,7 @@ const App = {
               </div>
               <div class="form-group" style="margin-bottom: 0.85rem;">
                 <label style="font-size: 0.78rem; font-weight: 600; color: #475569; display: block; margin-bottom: 0.3rem;">Pilih File Logo Jumbara (JPG / PNG):</label>
-                <input type="file" id="eventLogoFileInput" accept="image/jpeg,image/png,image/webp,image/svg+xml" onchange="App.handlePreviewSettingFile('event_logo', this)" style="font-size: 0.82rem; width: 100%;">
+                <input type="file" id="eventLogoFileInput" accept="image/jpeg,image/png,image/webp,image/svg+xml" onclick="this.value = null;" onchange="App.handlePreviewSettingFile('event_logo', this)" style="font-size: 0.82rem; width: 100%;">
               </div>
             </div>
             <div style="display: flex; gap: 0.5rem; border-top: 1px solid #f1f5f9; padding-top: 0.75rem;">
@@ -11130,7 +11130,7 @@ const App = {
               </div>
               <div class="form-group" style="margin-bottom: 0.85rem;">
                 <label style="font-size: 0.78rem; font-weight: 600; color: #475569; display: block; margin-bottom: 0.3rem;">Pilih Favicon Baru (PNG / ICO / JPG):</label>
-                <input type="file" id="faviconFileInput" accept="image/png,image/x-icon,image/vnd.microsoft.icon,image/jpeg,image/webp,image/svg+xml" onchange="App.handlePreviewSettingFile('favicon', this)" style="font-size: 0.82rem; width: 100%;">
+                <input type="file" id="faviconFileInput" accept="image/png,image/x-icon,image/vnd.microsoft.icon,image/jpeg,image/webp,image/svg+xml" onclick="this.value = null;" onchange="App.handlePreviewSettingFile('favicon', this)" style="font-size: 0.82rem; width: 100%;">
               </div>
             </div>
             <div style="display: flex; gap: 0.5rem; border-top: 1px solid #f1f5f9; padding-top: 0.75rem;">
@@ -11161,7 +11161,8 @@ const App = {
               </div>
               <div class="form-group" style="margin-bottom: 0.85rem;">
                 <label style="font-size: 0.78rem; font-weight: 600; color: #475569; display: block; margin-bottom: 0.3rem;">Pilih File Kop Surat (JPG / PNG):</label>
-                <input type="file" id="kopFileInput" accept="image/jpeg,image/png,image/webp,image/svg+xml" onchange="App.handlePreviewSettingFile('kop', this)" style="font-size: 0.82rem; width: 100%;">
+                <input type="file" id="kopFileInput" accept="image/jpeg,image/png,image/webp,image/svg+xml" onclick="this.value = null;" onchange="App.handlePreviewSettingFile('kop', this)" style="font-size: 0.82rem; width: 100%;">
+                <small id="kopPendingStatus" style="display: none; color: #0284c7; font-size: 0.72rem; font-weight: 700; margin-top: 0.25rem;"></small>
               </div>
             </div>
             <div style="display: flex; gap: 0.5rem; border-top: 1px solid #f1f5f9; padding-top: 0.75rem;">
@@ -11466,7 +11467,9 @@ const App = {
     }
   },
 
-  handlePreviewSettingFile(type, inputElement) {
+  pendingSettingFiles: {},
+
+  async handlePreviewSettingFile(type, inputElement) {
     if (!inputElement || !inputElement.files || !inputElement.files[0]) return;
     const file = inputElement.files[0];
     const previewMap = {
@@ -11477,12 +11480,25 @@ const App = {
     };
     const imgId = previewMap[type];
     const imgEl = document.getElementById(imgId);
-    if (imgEl && (file.type.startsWith('image/') || file.name.match(/\.(jpg|jpeg|png|webp|ico|svg)$/i))) {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        imgEl.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
+    if (file.type.startsWith('image/') || file.name.match(/\.(jpg|jpeg|png|webp|ico|svg)$/i)) {
+      try {
+        const dataUrl = await this.compressTemplateFileToDataUrl(file);
+        if (!this.pendingSettingFiles) this.pendingSettingFiles = {};
+        this.pendingSettingFiles[type] = dataUrl;
+        if (imgEl) {
+          imgEl.src = dataUrl;
+          imgEl.style.opacity = '1';
+        }
+        if (type === 'kop') {
+          const statusEl = document.getElementById('kopPendingStatus');
+          if (statusEl) {
+            statusEl.textContent = `File terpilih: ${file.name} (klik "Upload Kop" untuk menyimpan)`;
+            statusEl.style.display = 'block';
+          }
+        }
+      } catch (err) {
+        Utils.showToast('Gagal membaca file gambar: ' + err.message, 'error');
+      }
     }
   },
 
@@ -11494,35 +11510,36 @@ const App = {
     const fileInput = document.getElementById(inputId);
     if (!fileInput) return;
 
-    if (!fileInput.files.length) {
+    let base64Data = this.pendingSettingFiles?.[type] || null;
+    if (fileInput.files && fileInput.files.length) {
+      base64Data = await this.compressTemplateFileToDataUrl(fileInput.files[0]);
+    }
+    if (!base64Data) {
+      fileInput.value = null;
       fileInput.click();
       return;
     }
 
-    const file = fileInput.files[0];
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      try {
-        const base64Data = e.target.result;
-        const res = await API.uploadSettingFile(type, base64Data);
-        Utils.showToast(res.message, 'success');
-        await this.loadSettings();
-        if (type === 'logo' && document.getElementById('setAppLogo')) {
-          document.getElementById('setAppLogo').value = res.url;
-        } else if (type === 'event_logo' && document.getElementById('setEventLogo')) {
-          document.getElementById('setEventLogo').value = res.url;
-        } else if (type === 'favicon' && document.getElementById('setAppFavicon')) {
-          document.getElementById('setAppFavicon').value = res.url;
-        } else if (type === 'kop' && document.getElementById('setAppKop')) {
-          document.getElementById('setAppKop').value = res.url;
-        }
-        const content = document.getElementById('adminTabContent');
-        if (content) this.renderTabPengaturan(content);
-      } catch (err) {
-        Utils.showToast(err.message, 'error');
+    try {
+      const res = await API.uploadSettingFile(type, base64Data);
+      if (this.pendingSettingFiles) delete this.pendingSettingFiles[type];
+      fileInput.value = '';
+      Utils.showToast(res.message, 'success');
+      await this.loadSettings();
+      if (type === 'logo' && document.getElementById('setAppLogo')) {
+        document.getElementById('setAppLogo').value = res.url;
+      } else if (type === 'event_logo' && document.getElementById('setEventLogo')) {
+        document.getElementById('setEventLogo').value = res.url;
+      } else if (type === 'favicon' && document.getElementById('setAppFavicon')) {
+        document.getElementById('setAppFavicon').value = res.url;
+      } else if (type === 'kop' && document.getElementById('setAppKop')) {
+        document.getElementById('setAppKop').value = res.url;
       }
-    };
-    reader.readAsDataURL(file);
+      const content = document.getElementById('adminTabContent');
+      if (content) this.renderTabPengaturan(content);
+    } catch (err) {
+      Utils.showToast(err.message, 'error');
+    }
   },
 
   async handleDirectUpload(type, inputElement) {
@@ -11620,6 +11637,19 @@ const App = {
     }
 
     try {
+      // Auto-upload file aset yang sudah dipilih di input file tetapi belum sempat diklik tombol Upload-nya
+      const pendingKeyMap = { logo: 'app_logo', event_logo: 'event_logo', favicon: 'app_favicon', kop: 'app_kop' };
+      if (this.pendingSettingFiles) {
+        for (const [ftype, dbKey] of Object.entries(pendingKeyMap)) {
+          if (this.pendingSettingFiles[ftype]) {
+            const upRes = await API.uploadSettingFile(ftype, this.pendingSettingFiles[ftype]);
+            if (upRes && upRes.url) {
+              payload[dbKey] = upRes.url;
+            }
+            delete this.pendingSettingFiles[ftype];
+          }
+        }
+      }
       const res = await API.updateSettings(payload);
       Utils.showToast(res.message, 'success');
       await this.loadSettings();
@@ -20082,6 +20112,19 @@ const App = {
     }
 
     try {
+      // Auto-upload file aset yang sudah dipilih di input file tetapi belum sempat diklik tombol Upload-nya
+      const pendingKeyMap = { logo: 'app_logo', event_logo: 'event_logo', favicon: 'app_favicon', kop: 'app_kop' };
+      if (this.pendingSettingFiles) {
+        for (const [ftype, dbKey] of Object.entries(pendingKeyMap)) {
+          if (this.pendingSettingFiles[ftype]) {
+            const upRes = await API.uploadSettingFile(ftype, this.pendingSettingFiles[ftype]);
+            if (upRes && upRes.url) {
+              payload[dbKey] = upRes.url;
+            }
+            delete this.pendingSettingFiles[ftype];
+          }
+        }
+      }
       const res = await API.updateSettings(payload);
       Utils.showToast(res.message || 'Konfigurasi SMTP Email Gateway disimpan!', 'success');
       await this.loadSettings();
@@ -21019,7 +21062,7 @@ const App = {
                 ${cfg.piagam_header_logo ? `<img src="${cfg.piagam_header_logo}" style="max-width: 100%; max-height: 100%; object-fit: contain;">` : '<span style="font-size: 0.72rem; color: #94a3b8;">Belum ada Kop Gambar</span>'}
               </div>
               <div>
-                <input type="file" id="inputPiagamKop" accept="image/*" style="font-size: 0.8rem; margin-bottom: 0.35rem;" onchange="App.handleUploadPiagamAssetChange('kop', this)">
+                <input type="file" id="inputPiagamKop" accept="image/*" style="font-size: 0.8rem; margin-bottom: 0.35rem;" onclick="this.value = null;" onchange="App.handleUploadPiagamAssetChange('kop', this)">
                 <small style="color: #64748b; font-size: 0.75rem; display: block;">Upload gambar Kop Surat lengkap beserta logo PMI / penyelenggara.</small>
               </div>
             </div>
@@ -21034,7 +21077,7 @@ const App = {
                   ${cfg.piagam_signature_image ? `<img src="${cfg.piagam_signature_image}" style="max-width: 100%; max-height: 100%;">` : '<span style="font-size: 0.72rem; color: #94a3b8;">Belum ada TTD</span>'}
                 </div>
                 <div>
-                  <input type="file" id="inputPiagamSig" accept="image/*" style="font-size: 0.8rem; margin-bottom: 0.35rem;" onchange="App.handleUploadPiagamAssetChange('signature', this)">
+                  <input type="file" id="inputPiagamSig" accept="image/*" style="font-size: 0.8rem; margin-bottom: 0.35rem;" onclick="this.value = null;" onchange="App.handleUploadPiagamAssetChange('signature', this)">
                   <small style="color: #64748b; font-size: 0.75rem; display: block;">Format PNG dengan background transparan disarankan.</small>
                 </div>
               </div>
@@ -21048,7 +21091,7 @@ const App = {
                   ${cfg.piagam_stamp_image ? `<img src="${cfg.piagam_stamp_image}" style="max-width: 100%; max-height: 100%;">` : '<span style="font-size: 0.72rem; color: #94a3b8;">Belum ada Stempel</span>'}
                 </div>
                 <div>
-                  <input type="file" id="inputPiagamStamp" accept="image/*" style="font-size: 0.8rem; margin-bottom: 0.35rem;" onchange="App.handleUploadPiagamAssetChange('stamp', this)">
+                  <input type="file" id="inputPiagamStamp" accept="image/*" style="font-size: 0.8rem; margin-bottom: 0.35rem;" onclick="this.value = null;" onchange="App.handleUploadPiagamAssetChange('stamp', this)">
                   <small style="color: #64748b; font-size: 0.75rem; display: block;">Stempel akan di-overlay secara pas di atas TTD.</small>
                 </div>
               </div>
