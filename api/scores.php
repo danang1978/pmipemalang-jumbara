@@ -94,7 +94,7 @@ if ($method === 'GET' && $action === 'lookup_target') {
                        (SELECT COUNT(*) FROM participants WHERE unit_id = u.id AND status = 'verified_kabupaten') AS participant_count
                 FROM units u
                 ORDER BY u.name ASC
-                LIMIT 100
+                LIMIT 250
             ");
             $units = $stmt->fetchAll();
         } else {
@@ -104,7 +104,7 @@ if ($method === 'GET' && $action === 'lookup_target') {
                 FROM units u 
                 WHERE u.name LIKE ? OR u.code LIKE ? OR CAST(u.id AS CHAR) = ?
                 ORDER BY u.name ASC
-                LIMIT 50
+                LIMIT 100
             ");
             $stmt->execute(['%' . $q . '%', '%' . $q . '%', $q]);
             $units = $stmt->fetchAll();

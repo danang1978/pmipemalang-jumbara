@@ -16391,7 +16391,7 @@ const App = {
             </div>
 
             <!-- Target Search Result Dropdown List -->
-            <div id="scoringTargetSearchResults" style="display: none; margin-top: 0.5rem; max-height: 200px; overflow-y: auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.06);"></div>
+            <div id="scoringTargetSearchResults" style="display: none; margin-top: 0.5rem; max-height: 260px; overflow-y: auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.06);"></div>
 
             <!-- Selected Target Profile Card -->
             <div id="scoringSelectedTargetCard" style="display: none; margin-top: 0.75rem; padding: 0.85rem; background: #f0fdf4; border: 1px solid #86efac; border-radius: 10px;">
@@ -16894,21 +16894,21 @@ const App = {
       items.forEach((item, idx) => {
         if (targetType === 'kontingen') {
           html += `
-            <div style="padding: 0.65rem 0.85rem; border-bottom: 1px solid #f1f5f9; cursor: pointer;" onclick="App.selectScoringTargetByIndex(${idx})">
+            <button type="button" style="display: block; width: 100%; text-align: left; background: #ffffff; border: none; padding: 0.65rem 0.85rem; border-bottom: 1px solid #f1f5f9; cursor: pointer;" onclick="App.selectScoringTargetByIndex(${idx})">
               <div style="font-weight: 700; font-size: 0.88rem; color: #0f172a;"><i class="fa-solid fa-school-flag" style="color: #ea580c;"></i> ${Utils.escapeHtml(item.unit_name || item.name || '-')}</div>
               <div style="font-size: 0.78rem; color: #64748b;">Kategori: ${Utils.escapeHtml(item.level_category || '-')} | Peserta Verified: ${item.participant_count || 0} orang</div>
-            </div>
+            </button>
           `;
         } else {
           const safePhoto = Utils.escapeHtml(item.photo_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100');
           html += `
-            <div style="padding: 0.65rem 0.85rem; border-bottom: 1px solid #f1f5f9; cursor: pointer; display: flex; align-items: center; gap: 0.6rem;" onclick="App.selectScoringTargetByIndex(${idx})">
-              <img src="${safePhoto}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover;">
+            <button type="button" style="display: flex; width: 100%; text-align: left; background: #ffffff; border: none; padding: 0.65rem 0.85rem; border-bottom: 1px solid #f1f5f9; cursor: pointer; align-items: center; gap: 0.6rem;" onclick="App.selectScoringTargetByIndex(${idx})">
+              <img src="${safePhoto}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex-shrink: 0;">
               <div>
                 <div style="font-weight: 700; font-size: 0.88rem; color: #0f172a;">${Utils.escapeHtml(item.full_name)} (${Utils.escapeHtml(item.code || '-')})</div>
                 <div style="font-size: 0.78rem; color: #64748b;">Unit: ${Utils.escapeHtml(item.unit_name || '-')} | Tingkat: ${Utils.escapeHtml(item.level || '-')}</div>
               </div>
-            </div>
+            </button>
           `;
         }
       });
@@ -16929,7 +16929,10 @@ const App = {
 
   selectScoringTarget(item) {
     this.selectedScoringTarget = item;
-    document.getElementById('scoringTargetSearchResults').style.display = 'none';
+    const resultsEl = document.getElementById('scoringTargetSearchResults');
+    if (resultsEl) resultsEl.style.display = 'none';
+    const searchEl = document.getElementById('scoringTargetSearchInput');
+    if (searchEl && typeof searchEl.blur === 'function') searchEl.blur();
 
     const card = document.getElementById('scoringSelectedTargetCard');
     if (!card) return;
