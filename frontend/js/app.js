@@ -16373,7 +16373,7 @@ const App = {
 
             <!-- Area Scan QR / Search Input -->
             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-              <input type="text" id="scoringTargetSearchInput" class="form-control" style="flex: 1; min-width: 200px; font-size: 0.85rem;" placeholder="Cari Kode ID / NIK / Nama Peserta atau Kontingen..." onkeyup="App.searchScoringTarget(event)">
+              <input type="text" id="scoringTargetSearchInput" class="form-control" style="flex: 1; min-width: 200px; font-size: 0.85rem;" placeholder="Cari Kode ID / NIK / Nama Peserta atau Kontingen..." onkeydown="if(event.key==='Enter'){event.preventDefault();App.searchScoringTargetManual();}" onkeyup="App.searchScoringTarget(event)" onfocus="if(document.querySelector('input[name=scoringTargetType]:checked')?.value==='kontingen' && !this.value.trim()) App.searchScoringTargetManual();">
               <button type="button" class="btn btn-primary btn-sm" onclick="App.searchScoringTargetManual()" style="font-weight: 700;">
                 <i class="fa-solid fa-magnifying-glass"></i> Cari
               </button>
@@ -16818,26 +16818,63 @@ const App = {
     }
   },
 
+  clearSelectedScoringTarget() {
+    this.onScoringTargetTypeChanged();
+  },
+
   onScoringTargetTypeChanged() {
     this.selectedScoringTarget = null;
-    document.getElementById('scoringTargetSearchInput').value = '';
-    document.getElementById('scoringTargetSearchResults').style.display = 'none';
-    document.getElementById('scoringSelectedTargetCard').style.display = 'none';
+    this._scoringTargetSearchResults = [];
+    const searchInput = document.getElementById('scoringTargetSearchInput');
+    const resultsBox = document.getElementById('scoringTargetSearchResults');
+    const selectedCard = document.getElementById('scoringSelectedTargetCard');
+    if (searchInput) searchInput.value = '';
+    if (resultsBox) resultsBox.style.display = 'none';
+    if (selectedCard) selectedCard.style.display = 'none';
+
+    const targetTypeRadio = document.querySelector('input[name="scoringTargetType"]:checked');
+    if (targetTypeRadio && targetTypeRadio.value === 'kontingen') {
+      this.executeScoringTargetLookup('');
+    }
   },
 
   async searchScoringTarget(e) {
     if (e && e.key === 'Enter') {
-      e.preventDefault();
-      this.searchScoringTargetManual();
+      if (typeof e.preventDefault === 'function') e.preventDefault();
       return;
     }
 
-    const q = document.getElementById('scoringTargetSearchInput').value.trim();
+    const q = document.getElementById('scoringTargetSearchInput')?.value.trim() || '';
+    const targetTypeRadio = document.querySelector('input[name="scoringTargetType"]:checked');
+    const targetType = targetTypeRadio ? targetTypeRadio.value : 'peserta';
+    const minLen = targetType === 'kontingen' ? 1 : 2;
     const resultsContainer = document.getElementById('scoringTargetSearchResults');
-    if (!q || q.length < 2) {
-      resultsContainer.style.display = 'none';
+    if (q.length < minLen) {
+      if (targetType === 'kontingen' && q.length === 0) {
+        await this.executeScoringTargetLookup('');
+      } else if (resultsContainer) {
+        resultsContainer.style.display = 'none';
+      }
       return;
     }
+
+    await this.executeScoringTargetLookup(q);
+  },
+
+  async searchScoringTargetManual() {
+    const q = document.getElementById('scoringTargetSearchInput')?.value.trim() || '';
+    const targetTypeRadio = document.querySelector('input[name="scoringTargetType"]:checked');
+    const targetType = targetTypeRadio ? targetTypeRadio.value : 'peserta';
+    if (!q && targetType !== 'kontingen') {
+      Utils.showToast('Masukkan Kode / Nama Peserta terlebih dahulu.', 'warning');
+      return;
+    }
+    await this.executeScoringTargetLookup(q);
+  },
+
+  async executeScoringTargetLookup(q) {
+    const resultsContainer = document.getElementById('scoringTargetSearchResults');
+    if (!resultsContainer) return;
 
     const targetTypeRadio = document.querySelector('input[name="scoringTargetType"]:checked');
     const targetType = targetTypeRadio ? targetTypeRadio.value : 'peserta';
@@ -16845,6 +16882,7 @@ const App = {
     try {
       const res = await API.lookupScoreTarget(q, targetType);
       const items = res.results || [];
+      this._scoringTargetSearchResults = items;
 
       if (!items.length) {
         resultsContainer.innerHTML = '<div style="padding: 0.6rem 0.8rem; font-size: 0.82rem; color: #64748b;">Target tidak ditemukan.</div>';
@@ -16853,21 +16891,22 @@ const App = {
       }
 
       let html = '';
-      items.forEach(item => {
+      items.forEach((item, idx) => {
         if (targetType === 'kontingen') {
           html += `
-            <div style="padding: 0.6rem 0.8rem; border-bottom: 1px solid #f1f5f9; cursor: pointer;" onclick='App.selectScoringTarget(${JSON.stringify(item)})'>
-              <div style="font-weight: 700; font-size: 0.88rem; color: #0f172a;"><i class="fa-solid fa-school-flag" style="color: #ea580c;"></i> ${Utils.escapeHtml(item.unit_name)}</div>
+            <div style="padding: 0.65rem 0.85rem; border-bottom: 1px solid #f1f5f9; cursor: pointer;" onclick="App.selectScoringTargetByIndex(${idx})">
+              <div style="font-weight: 700; font-size: 0.88rem; color: #0f172a;"><i class="fa-solid fa-school-flag" style="color: #ea580c;"></i> ${Utils.escapeHtml(item.unit_name || item.name || '-')}</div>
               <div style="font-size: 0.78rem; color: #64748b;">Kategori: ${Utils.escapeHtml(item.level_category || '-')} | Peserta Verified: ${item.participant_count || 0} orang</div>
             </div>
           `;
         } else {
+          const safePhoto = Utils.escapeHtml(item.photo_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100');
           html += `
-            <div style="padding: 0.6rem 0.8rem; border-bottom: 1px solid #f1f5f9; cursor: pointer; display: flex; align-items: center; gap: 0.6rem;" onclick='App.selectScoringTarget(${JSON.stringify(item)})'>
-              <img src="${item.photo_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover;">
+            <div style="padding: 0.65rem 0.85rem; border-bottom: 1px solid #f1f5f9; cursor: pointer; display: flex; align-items: center; gap: 0.6rem;" onclick="App.selectScoringTargetByIndex(${idx})">
+              <img src="${safePhoto}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover;">
               <div>
-                <div style="font-weight: 700; font-size: 0.88rem; color: #0f172a;">${Utils.escapeHtml(item.full_name)} (${item.code || '-'})</div>
-                <div style="font-size: 0.78rem; color: #64748b;">Unit: ${Utils.escapeHtml(item.unit_name)} | Tingkat: ${item.level || '-'}</div>
+                <div style="font-weight: 700; font-size: 0.88rem; color: #0f172a;">${Utils.escapeHtml(item.full_name)} (${Utils.escapeHtml(item.code || '-')})</div>
+                <div style="font-size: 0.78rem; color: #64748b;">Unit: ${Utils.escapeHtml(item.unit_name || '-')} | Tingkat: ${Utils.escapeHtml(item.level || '-')}</div>
               </div>
             </div>
           `;
@@ -16881,11 +16920,11 @@ const App = {
     }
   },
 
-  searchScoringTargetManual() {
-    const input = document.getElementById('scoringTargetSearchInput');
-    if (input && input.value.trim()) {
-      this.searchScoringTarget({ key: 'Enter', preventDefault: () => { } });
-    }
+  selectScoringTargetByIndex(idx) {
+    const items = this._scoringTargetSearchResults || [];
+    const item = items[Number(idx)];
+    if (!item) return;
+    this.selectScoringTarget(item);
   },
 
   selectScoringTarget(item) {

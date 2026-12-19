@@ -87,28 +87,40 @@ if ($method === 'GET' && $action === 'lookup_target') {
     $q = trim($_GET['q'] ?? $_GET['code'] ?? '');
     $targetType = $_GET['target_type'] ?? 'peserta';
 
-    if (!$q) {
-        jsonResponse(['error' => 'Kode atau Kata Kunci Pencarian wajib diisi.'], 400);
-    }
-
     if ($targetType === 'kontingen') {
-        $stmt = $pdo->prepare("
-            SELECT u.id, u.code, u.name, u.level_category, u.pembina_name, u.id AS unit_id, u.name AS unit_name,
-                   (SELECT COUNT(*) FROM participants WHERE unit_id = u.id AND status = 'verified_kabupaten') AS participant_count
-            FROM units u 
-            WHERE u.name LIKE ? OR CAST(u.id AS CHAR) = ?
-            LIMIT 5
-        ");
-        $stmt->execute(['%' . $q . '%', $q]);
-        $units = $stmt->fetchAll();
+        if ($q === '') {
+            $stmt = $pdo->query("
+                SELECT u.id, u.code, u.name, u.level_category, u.pembina_name, u.id AS unit_id, u.name AS unit_name,
+                       (SELECT COUNT(*) FROM participants WHERE unit_id = u.id AND status = 'verified_kabupaten') AS participant_count
+                FROM units u
+                ORDER BY u.name ASC
+                LIMIT 100
+            ");
+            $units = $stmt->fetchAll();
+        } else {
+            $stmt = $pdo->prepare("
+                SELECT u.id, u.code, u.name, u.level_category, u.pembina_name, u.id AS unit_id, u.name AS unit_name,
+                       (SELECT COUNT(*) FROM participants WHERE unit_id = u.id AND status = 'verified_kabupaten') AS participant_count
+                FROM units u 
+                WHERE u.name LIKE ? OR u.code LIKE ? OR CAST(u.id AS CHAR) = ?
+                ORDER BY u.name ASC
+                LIMIT 50
+            ");
+            $stmt->execute(['%' . $q . '%', '%' . $q . '%', $q]);
+            $units = $stmt->fetchAll();
+        }
         jsonResponse(['target_type' => 'kontingen', 'results' => $units]);
     } else {
+        if ($q === '') {
+            jsonResponse(['error' => 'Kode atau Kata Kunci Pencarian wajib diisi.'], 400);
+        }
         $stmt = $pdo->prepare("
             SELECT p.id, p.code, p.full_name, p.level, p.photo_url, p.unit_id, p.status, u.name AS unit_name, u.level_category
             FROM participants p
-            JOIN units u ON p.unit_id = u.id
+            LEFT JOIN units u ON p.unit_id = u.id
             WHERE p.code = ? OR p.nisn = ? OR p.full_name LIKE ?
-            LIMIT 10
+            ORDER BY p.full_name ASC
+            LIMIT 20
         ");
         $stmt->execute([$q, $q, '%' . $q . '%']);
         $participants = $stmt->fetchAll();
