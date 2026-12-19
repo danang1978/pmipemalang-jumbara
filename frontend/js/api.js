@@ -6,11 +6,16 @@ const API = {
   baseUrl: 'api',
 
   getToken() {
-    return localStorage.getItem('jumbara_token');
+    const t = localStorage.getItem('jumbara_token');
+    return (t && t !== 'undefined' && t !== 'null') ? t : null;
   },
 
   setToken(token) {
-    localStorage.setItem('jumbara_token', token);
+    if (token && token !== 'undefined' && token !== 'null') {
+      localStorage.setItem('jumbara_token', token);
+    } else {
+      localStorage.removeItem('jumbara_token');
+    }
   },
 
   clearToken() {
@@ -31,6 +36,11 @@ const API = {
     const headers = { ...options.headers };
     if (!(options.body instanceof FormData) && !headers['Content-Type']) {
       headers['Content-Type'] = 'application/json';
+    }
+    const token = this.getToken();
+    if (token) {
+      if (!headers['X-Auth-Token']) headers['X-Auth-Token'] = token;
+      if (!headers['Authorization']) headers['Authorization'] = `Bearer ${token}`;
     }
 
     const base = window.APP_BASE_URL || '/';

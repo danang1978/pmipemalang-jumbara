@@ -36,7 +36,7 @@ if ($action === 'fix_attendance_tz') {
 }
 
 if ($method === 'POST' && $action === 'scan') {
-    $user = requireUser(['kabupaten', 'unit', 'panitia', 'admin']);
+    $user = requireUser(['kabupaten', 'unit', 'panitia', 'admin', 'penilai', 'juri']);
     $input = getJsonInput();
 
     $code = trim($input['participant_code'] ?? $input['code'] ?? '');

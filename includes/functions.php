@@ -11,12 +11,20 @@ if (!ob_get_level()) {
 }
 
 if (session_status() === PHP_SESSION_NONE) {
+    // Perpanjang umur session di server (7 hari) agar panitia/juri di lapangan tidak ter-logout otomatis setiap 24 menit
+    $sessionLifetime = 86400 * 7;
+    @ini_set('session.gc_maxlifetime', (string)$sessionLifetime);
+    @ini_set('session.cookie_lifetime', (string)$sessionLifetime);
+
     if (!headers_sent()) {
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
+            || ((int)($_SERVER['SERVER_PORT'] ?? 80) === 443);
         $cookieParams = [
-            'lifetime' => 0,
+            'lifetime' => $sessionLifetime,
             'path' => '/',
             'domain' => '',
-            'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
+            'secure' => $isHttps,
             'httponly' => true,
             'samesite' => 'Lax'
         ];
@@ -134,9 +142,97 @@ function getJsonInput() {
     return json_decode($raw, true) ?? [];
 }
 
-// Get Current Logged-in User
+function getAuthTokenSecret(): string {
+    $dbPass = defined('DB_PASS') ? DB_PASS : '';
+    $dbName = defined('DB_NAME') ? DB_NAME : 'jumbara';
+    return hash('sha256', 'jmb_auth_v1|' . $dbName . '|' . $dbPass . '|' . __DIR__);
+}
+
+function generateAuthToken(array $user, int $ttlSeconds = 604800): string {
+    $payload = [
+        'uid' => (int)($user['id'] ?? 0),
+        'role' => (string)($user['role'] ?? ''),
+        'exp' => time() + $ttlSeconds
+    ];
+    $b64 = rtrim(strtr(base64_encode(json_encode($payload)), '+/', '-_'), '=');
+    $sig = hash_hmac('sha256', $b64, getAuthTokenSecret());
+    return $b64 . '.' . $sig;
+}
+
+function verifyAuthToken(string $token): ?array {
+    $parts = explode('.', trim($token), 2);
+    if (count($parts) !== 2) return null;
+    [$b64, $sig] = $parts;
+    if ($b64 === '' || $sig === '') return null;
+    $expected = hash_hmac('sha256', $b64, getAuthTokenSecret());
+    if (!hash_equals($expected, $sig)) return null;
+    $padded = $b64 . str_repeat('=', (4 - strlen($b64) % 4) % 4);
+    $data = json_decode(base64_decode(strtr($padded, '-_', '+/')), true);
+    if (!is_array($data) || empty($data['uid']) || empty($data['exp']) || (int)$data['exp'] < time()) {
+        return null;
+    }
+    return $data;
+}
+
+function extractRequestAuthToken(): string {
+    $xToken = $_SERVER['HTTP_X_AUTH_TOKEN'] ?? '';
+    if ($xToken !== '') return trim($xToken);
+    $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+    if (stripos($authHeader, 'Bearer ') === 0) {
+        return trim(substr($authHeader, 7));
+    }
+    return '';
+}
+
+// Get Current Logged-in User (PHP Session with signed token fallback if session expired on mobile/server)
 function getCurrentUser() {
-    return $_SESSION['user'] ?? null;
+    if (!empty($_SESSION['user'])) {
+        return $_SESSION['user'];
+    }
+    $token = extractRequestAuthToken();
+    if ($token === '' || $token === 'null' || $token === 'undefined') {
+        return null;
+    }
+    $claims = verifyAuthToken($token);
+    if (!$claims) {
+        return null;
+    }
+    try {
+        $pdo = getPDOConnection();
+        $stmt = $pdo->prepare("
+            SELECT u.*, un.name AS unit_name,
+                   p.id AS participant_id, p.code AS participant_code,
+                   p.full_name AS participant_name,
+                   p.phone AS participant_phone,
+                   p.level, p.status AS participant_status, p.photo_url,
+                   p.registration_type
+            FROM users u
+            LEFT JOIN units un ON u.unit_id = un.id
+            LEFT JOIN participants p ON p.user_id = u.id
+            WHERE u.id = ?
+            LIMIT 1
+        ");
+        $stmt->execute([(int)$claims['uid']]);
+        $user = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($user) {
+            unset($user['password']);
+            $user['full_name'] = !empty($user['participant_name']) ? $user['participant_name'] : (!empty($user['full_name']) ? $user['full_name'] : ($user['username'] ?? ''));
+            if (!empty($user['participant_phone']) && empty($user['phone'])) {
+                $user['phone'] = $user['participant_phone'];
+            }
+            if (!empty($user['registration_type'])) {
+                $regLower = strtolower(trim($user['registration_type']));
+                if (in_array($regLower, ['pendamping', 'peninjau', 'tamu', 'media', 'panitia']) && $user['role'] !== $regLower) {
+                    $user['role'] = $regLower;
+                }
+            }
+            $_SESSION['user'] = $user;
+            return $user;
+        }
+    } catch (\Throwable $e) {
+        return null;
+    }
+    return null;
 }
 
 // Require Login Guard

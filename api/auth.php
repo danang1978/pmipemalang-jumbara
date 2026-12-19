@@ -127,7 +127,8 @@ if ($action === 'login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
     jsonResponse([
         'message' => 'Login berhasil',
-        'user' => $user
+        'user' => $user,
+        'token' => generateAuthToken($user)
     ]);
 }
 
@@ -156,7 +157,8 @@ if ($action === 'me') {
                    p.id AS participant_id, p.code AS participant_code,
                    p.full_name AS participant_name,
                    p.phone AS participant_phone,
-                   p.level, p.status AS participant_status, p.photo_url
+                   p.level, p.status AS participant_status, p.photo_url,
+                   p.registration_type
             FROM users u 
             LEFT JOIN units un ON u.unit_id = un.id 
             LEFT JOIN participants p ON p.user_id = u.id
@@ -170,8 +172,14 @@ if ($action === 'me') {
             if (!empty($fresh['participant_phone']) && empty($fresh['phone'])) {
                 $fresh['phone'] = $fresh['participant_phone'];
             }
+            if (!empty($fresh['registration_type'])) {
+                $regLower = strtolower(trim($fresh['registration_type']));
+                if (in_array($regLower, ['pendamping', 'peninjau', 'tamu', 'media', 'panitia']) && $fresh['role'] !== $regLower) {
+                    $fresh['role'] = $regLower;
+                }
+            }
             $_SESSION['user'] = $fresh;
-            jsonResponse(['user' => $fresh]);
+            jsonResponse(['user' => $fresh, 'token' => generateAuthToken($fresh)]);
         }
     }
     jsonResponse(['user' => null, 'error' => 'Akses ditolak. Silakan login terlebih dahulu.'], 401);

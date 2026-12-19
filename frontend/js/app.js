@@ -56,6 +56,7 @@ const App = {
         if (meRes && meRes.user) {
           this.currentUser = meRes.user;
           API.setUser(meRes.user);
+          if (meRes.token) API.setToken(meRes.token);
         } else {
           this.handleSessionExpired('Sesi Anda telah berakhir. Silakan login kembali.');
           return;
@@ -21645,6 +21646,11 @@ const App = {
     if (this._sessionExpiredHandled) return;
     this._sessionExpiredHandled = true;
 
+    try {
+      if (typeof this.stopCameraScanner === 'function') this.stopCameraScanner();
+      if (typeof this.stopScoringCameraQR === 'function') this.stopScoringCameraQR();
+    } catch (eStop) {}
+
     API.clearToken();
     this.currentUser = null;
     document.body.classList.remove('user-logged-in');
@@ -21656,6 +21662,9 @@ const App = {
 
     this.renderHeaderNav();
     this.renderView();
+    if (document.getElementById('loginModal')) {
+      this.openModal('loginModal');
+    }
 
     setTimeout(() => {
       this._sessionExpiredHandled = false;
