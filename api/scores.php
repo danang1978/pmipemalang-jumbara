@@ -9,7 +9,26 @@ $pdo = getPDOConnection();
 $method = $_SERVER['REQUEST_METHOD'];
 $action = $_GET['action'] ?? '';
 
-// Note: Aspect tables and score columns are maintained by database migrations, not runtime requests.
+// Jalankan query penilaian dengan pemulihan otomatis jika skema tabel scores/aspek belum lengkap (SQLSTATE 42S22/42S02)
+function runWithScoresSchemaRetry(PDO $pdo, callable $fn) {
+    try {
+        return $fn();
+    } catch (\Throwable $e) {
+        $msg = $e->getMessage();
+        $code = (string)$e->getCode();
+        $isSchemaError = (
+            $code === '42S22' || $code === '42S02' ||
+            strpos($msg, '42S22') !== false || strpos($msg, '42S02') !== false ||
+            strpos($msg, '1054') !== false || strpos($msg, '1146') !== false ||
+            stripos($msg, 'Unknown column') !== false
+        );
+        if ($isSchemaError && function_exists('ensureScoresSchema')) {
+            ensureScoresSchema($pdo);
+            return $fn();
+        }
+        throw $e;
+    }
+}
 
 // --------------------------------------------------------------------------
 // 1. GET: Ambil Aspek Penilaian per Kegiatan
@@ -177,16 +196,22 @@ if ($method === 'POST' && $action === 'validate') {
 
     if (!empty($scoreIds) && is_array($scoreIds)) {
         $inQuery = implode(',', array_map('intval', $scoreIds));
-        $stmt = $pdo->prepare("UPDATE scores SET status = 'validated', validated_at = NOW(), validated_by = ? WHERE id IN ($inQuery)");
-        $stmt->execute([$user['id']]);
+        runWithScoresSchemaRetry($pdo, function() use ($pdo, $inQuery, $user) {
+            $stmt = $pdo->prepare("UPDATE scores SET status = 'validated', validated_at = NOW(), validated_by = ? WHERE id IN ($inQuery)");
+            $stmt->execute([$user['id']]);
+        });
         jsonResponse(['message' => 'Berhasil memvalidasi ' . count($scoreIds) . ' penilaian! Nilai telah terkunci untuk Penilai.']);
     } else if ($eventId > 0) {
-        $stmt = $pdo->prepare("UPDATE scores SET status = 'validated', validated_at = NOW(), validated_by = ? WHERE event_id = ?");
-        $stmt->execute([$user['id'], $eventId]);
+        runWithScoresSchemaRetry($pdo, function() use ($pdo, $user, $eventId) {
+            $stmt = $pdo->prepare("UPDATE scores SET status = 'validated', validated_at = NOW(), validated_by = ? WHERE event_id = ?");
+            $stmt->execute([$user['id'], $eventId]);
+        });
         jsonResponse(['message' => 'Berhasil memvalidasi seluruh penilaian untuk kegiatan ini! Nilai telah terkunci.']);
     } else if ($scoreId > 0) {
-        $stmt = $pdo->prepare("UPDATE scores SET status = 'validated', validated_at = NOW(), validated_by = ? WHERE id = ?");
-        $stmt->execute([$user['id'], $scoreId]);
+        runWithScoresSchemaRetry($pdo, function() use ($pdo, $user, $scoreId) {
+            $stmt = $pdo->prepare("UPDATE scores SET status = 'validated', validated_at = NOW(), validated_by = ? WHERE id = ?");
+            $stmt->execute([$user['id'], $scoreId]);
+        });
         jsonResponse(['message' => 'Penilaian berhasil divalidasi dan dikunci! Penilai tidak dapat mengubah nilai ini.']);
     } else {
         jsonResponse(['error' => 'Harap tentukan ID Penilaian atau Kegiatan yang akan divalidasi.'], 400);
@@ -202,8 +227,10 @@ if ($method === 'POST' && $action === 'unlock') {
     $scoreId = (int)($input['score_id'] ?? 0);
 
     if ($scoreId > 0) {
-        $stmt = $pdo->prepare("UPDATE scores SET status = 'draft', validated_at = NULL, validated_by = NULL WHERE id = ?");
-        $stmt->execute([$scoreId]);
+        runWithScoresSchemaRetry($pdo, function() use ($pdo, $scoreId) {
+            $stmt = $pdo->prepare("UPDATE scores SET status = 'draft', validated_at = NULL, validated_by = NULL WHERE id = ?");
+            $stmt->execute([$scoreId]);
+        });
         jsonResponse(['message' => 'Kunci penilaian berhasil dibuka! Penilai kini dapat merevisi nilai ini.']);
     } else {
         jsonResponse(['error' => 'ID Penilaian wajib disertakan.'], 400);
@@ -262,20 +289,22 @@ if ($method === 'GET') {
     }
 
     $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
-    $stmt = $pdo->prepare("
-        SELECT s.*, un.name AS unit_name, p.full_name AS participant_name, p.code AS participant_code,
-               e.title AS event_title, u_eval.username AS evaluator_username
-        FROM scores s 
-        JOIN units un ON s.unit_id = un.id 
-        LEFT JOIN participants p ON s.participant_id = p.id 
-        LEFT JOIN events e ON s.event_id = e.id
-        LEFT JOIN users u_eval ON s.evaluator_user_id = u_eval.id
-        $whereSql 
-        ORDER BY s.id DESC
-        LIMIT $limit OFFSET $offset
-    ");
-    $stmt->execute($params);
-    $scores = $stmt->fetchAll();
+    $scores = runWithScoresSchemaRetry($pdo, function() use ($pdo, $whereSql, $params, $limit, $offset) {
+        $stmt = $pdo->prepare("
+            SELECT s.*, un.name AS unit_name, p.full_name AS participant_name, p.code AS participant_code,
+                   e.title AS event_title, u_eval.username AS evaluator_username
+            FROM scores s 
+            JOIN units un ON s.unit_id = un.id 
+            LEFT JOIN participants p ON s.participant_id = p.id 
+            LEFT JOIN events e ON s.event_id = e.id
+            LEFT JOIN users u_eval ON s.evaluator_user_id = u_eval.id
+            $whereSql 
+            ORDER BY s.id DESC
+            LIMIT $limit OFFSET $offset
+        ");
+        $stmt->execute($params);
+        return $stmt->fetchAll();
+    });
 
     if (!empty($scores)) {
         $scoreIds = array_column($scores, 'id');
@@ -334,9 +363,11 @@ if ($method === 'POST') {
 
     // Checking validation status if updating existing score
     if ($scoreId > 0) {
-        $stmtChk = $pdo->prepare("SELECT status FROM scores WHERE id = ?");
-        $stmtChk->execute([$scoreId]);
-        $existingStatus = $stmtChk->fetchColumn();
+        $existingStatus = runWithScoresSchemaRetry($pdo, function() use ($pdo, $scoreId) {
+            $stmtChk = $pdo->prepare("SELECT status FROM scores WHERE id = ?");
+            $stmtChk->execute([$scoreId]);
+            return $stmtChk->fetchColumn();
+        });
 
         if (($existingStatus === 'validated' || $existingStatus === 'final') && $user['role'] !== 'kabupaten') {
             jsonResponse([
@@ -366,49 +397,55 @@ if ($method === 'POST') {
     else if ($totalScore >= 70.0) $grade = 'Perunggu';
 
     try {
-        $savedScoreId = runInTransaction($pdo, function($pdo) use (
-            $scoreId, $eventId, $unitId, $participantId, $targetType,
+        $savedScoreId = runWithScoresSchemaRetry($pdo, function() use (
+            $pdo, $scoreId, $eventId, $unitId, $participantId, $targetType,
             $cat, $branch, $level, $totalScore, $grade, $judgeName,
             $notes, $user, $aspectScores
         ) {
-            $curScoreId = $scoreId;
-            if ($curScoreId > 0) {
-                $stmt = $pdo->prepare("
-                    UPDATE scores SET 
-                    event_id = ?, unit_id = ?, participant_id = ?, target_type = ?, 
-                    category_type = ?, branch_name = ?, pmr_level = ?, score_val = ?, 
-                    grade = ?, judge_name = ?, notes = ?, evaluator_user_id = ?
-                    WHERE id = ?
-                ");
-                $stmt->execute([
-                    $eventId, $unitId, $participantId, $targetType,
-                    $cat, $branch, $level, $totalScore,
-                    $grade, $judgeName, $notes, $user['id'], $curScoreId
-                ]);
-            } else {
-                $stmt = $pdo->prepare("
-                    INSERT INTO scores 
-                    (event_id, unit_id, participant_id, target_type, category_type, branch_name, pmr_level, score_val, grade, judge_name, notes, evaluator_user_id, status)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')
-                ");
-                $stmt->execute([
-                    $eventId, $unitId, $participantId, $targetType,
-                    $cat, $branch, $level, $totalScore,
-                    $grade, $judgeName, $notes, $user['id']
-                ]);
-                $curScoreId = (int)$pdo->lastInsertId();
-            }
-
-            // Save aspect breakdown
-            if (!empty($aspectScores) && is_array($aspectScores)) {
-                $pdo->prepare("DELETE FROM score_aspect_details WHERE score_id = ?")->execute([$curScoreId]);
-                $stmtAsp = $pdo->prepare("INSERT INTO score_aspect_details (score_id, aspect_id, score_val) VALUES (?, ?, ?)");
-                foreach ($aspectScores as $aspId => $val) {
-                    $stmtAsp->execute([$curScoreId, (int)$aspId, (float)$val]);
+            return runInTransaction($pdo, function($pdo) use (
+                $scoreId, $eventId, $unitId, $participantId, $targetType,
+                $cat, $branch, $level, $totalScore, $grade, $judgeName,
+                $notes, $user, $aspectScores
+            ) {
+                $curScoreId = $scoreId;
+                if ($curScoreId > 0) {
+                    $stmt = $pdo->prepare("
+                        UPDATE scores SET 
+                        event_id = ?, unit_id = ?, participant_id = ?, target_type = ?, 
+                        category_type = ?, branch_name = ?, pmr_level = ?, score_val = ?, 
+                        grade = ?, judge_name = ?, notes = ?, evaluator_user_id = ?
+                        WHERE id = ?
+                    ");
+                    $stmt->execute([
+                        $eventId, $unitId, $participantId, $targetType,
+                        $cat, $branch, $level, $totalScore,
+                        $grade, $judgeName, $notes, $user['id'], $curScoreId
+                    ]);
+                } else {
+                    $stmt = $pdo->prepare("
+                        INSERT INTO scores 
+                        (event_id, unit_id, participant_id, target_type, category_type, branch_name, pmr_level, score_val, grade, judge_name, notes, evaluator_user_id, status)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')
+                    ");
+                    $stmt->execute([
+                        $eventId, $unitId, $participantId, $targetType,
+                        $cat, $branch, $level, $totalScore,
+                        $grade, $judgeName, $notes, $user['id']
+                    ]);
+                    $curScoreId = (int)$pdo->lastInsertId();
                 }
-            }
 
-            return $curScoreId;
+                // Save aspect breakdown
+                if (!empty($aspectScores) && is_array($aspectScores)) {
+                    $pdo->prepare("DELETE FROM score_aspect_details WHERE score_id = ?")->execute([$curScoreId]);
+                    $stmtAsp = $pdo->prepare("INSERT INTO score_aspect_details (score_id, aspect_id, score_val) VALUES (?, ?, ?)");
+                    foreach ($aspectScores as $aspId => $val) {
+                        $stmtAsp->execute([$curScoreId, (int)$aspId, (float)$val]);
+                    }
+                }
+
+                return $curScoreId;
+            });
         });
 
         jsonResponse([

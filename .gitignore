@@ -26,6 +26,7 @@ Thumbs.db
 
 # Local environment & Database configs
 config/database.local.php
+config/.db_schema_*.lock
 .env
 .env.local
 .user.ini

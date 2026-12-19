@@ -113,15 +113,19 @@ try {
             event_id INT NULL,
             unit_id INT NOT NULL,
             participant_id INT NULL,
-            target_type ENUM('peserta', 'kontingen') DEFAULT 'peserta',
-            category_type ENUM('Jumpa', 'Bakti', 'Gembira') NOT NULL,
-            branch_name VARCHAR(100) NOT NULL,
-            pmr_level ENUM('Mula', 'Madya', 'Wira') NOT NULL,
-            score_val DECIMAL(5,2) NOT NULL,
-            grade ENUM('Emas', 'Perak', 'Perunggu', 'Peserta') NOT NULL,
-            judge_name VARCHAR(100),
+            target_type VARCHAR(20) DEFAULT 'peserta',
+            category_type VARCHAR(50) NOT NULL,
+            branch_name VARCHAR(150) NOT NULL,
+            pmr_level VARCHAR(50) NOT NULL,
+            score_val DOUBLE NOT NULL,
+            grade VARCHAR(50) DEFAULT NULL,
+            judge_name VARCHAR(150) DEFAULT NULL,
+            evaluator_user_id INT DEFAULT NULL,
             notes TEXT,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            status VARCHAR(20) DEFAULT 'draft',
+            validated_at DATETIME DEFAULT NULL,
+            validated_by INT DEFAULT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (unit_id) REFERENCES units(id) ON DELETE CASCADE,
             FOREIGN KEY (participant_id) REFERENCES participants(id) ON DELETE SET NULL,
             FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE SET NULL
@@ -173,6 +177,10 @@ try {
     // Safe column migrations for existing databases
     try { $pdo->exec("ALTER TABLE scores ADD COLUMN event_id INT NULL AFTER id"); } catch (Exception $e) {}
     try { $pdo->exec("ALTER TABLE scores ADD COLUMN target_type VARCHAR(20) DEFAULT 'peserta' AFTER participant_id"); } catch (Exception $e) {}
+    try { $pdo->exec("ALTER TABLE scores ADD COLUMN evaluator_user_id INT NULL AFTER judge_name"); } catch (Exception $e) {}
+    try { $pdo->exec("ALTER TABLE scores ADD COLUMN status VARCHAR(20) DEFAULT 'draft'"); } catch (Exception $e) {}
+    try { $pdo->exec("ALTER TABLE scores ADD COLUMN validated_at DATETIME DEFAULT NULL"); } catch (Exception $e) {}
+    try { $pdo->exec("ALTER TABLE scores ADD COLUMN validated_by INT DEFAULT NULL"); } catch (Exception $e) {}
 
     // Seed Unsur Categories if empty
     $checkUnsur = $pdo->query("SELECT COUNT(*) FROM unsur_categories")->fetchColumn();
