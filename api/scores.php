@@ -151,37 +151,16 @@ if ($method === 'GET' && $action === 'standings') {
 
     $whereSql = 'WHERE ' . implode(' AND ', $where);
 
-    $sql = "
-        SELECT 
-            un.id AS unit_id,
-            un.name AS unit_name,
-            un.level_category,
-            SUM(CASE WHEN s.grade = 'Emas' THEN 1 ELSE 0 END) AS emas,
-            SUM(CASE WHEN s.grade = 'Perak' THEN 1 ELSE 0 END) AS perak,
-            SUM(CASE WHEN s.grade = 'Perunggu' THEN 1 ELSE 0 END) AS perunggu,
-            COUNT(s.id) AS total_lomba,
-            COALESCE(ROUND(AVG(s.score_val), 1), 0) AS avg_score,
-            COALESCE(ROUND(SUM(s.score_val), 1), 0) AS total_score,
-            COALESCE(GROUP_CONCAT(CONCAT(COALESCE(s.branch_name, e.title, 'Kegiatan'), '::', s.score_val, '::', COALESCE(s.category_type, 'Umum')) ORDER BY s.score_val DESC SEPARATOR '||'), '') AS raw_activities
     // 1. Ambil daftar unit kontingen PMR yang memenuhi syarat
     $stmtUnits = $pdo->prepare("
         SELECT un.id AS unit_id, un.name AS unit_name, un.level_category
         FROM units un
-        LEFT JOIN scores s ON (un.id = s.unit_id OR (s.unit_id IS NULL AND s.participant_id IN (SELECT id FROM participants WHERE unit_id = un.id)))
-        LEFT JOIN events e ON s.event_id = e.id
         $whereSql
-        GROUP BY un.id, un.name, un.level_category
-        ORDER BY total_score DESC, avg_score DESC, total_lomba DESC, un.name ASC
-    ";
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute($params);
-    $standings = $stmt->fetchAll(PDO::FETCH_ASSOC);
         ORDER BY un.name ASC
     ");
     $stmtUnits->execute($params);
     $units = $stmtUnits->fetchAll(PDO::FETCH_ASSOC);
 
-    foreach ($standings as &$st) {
     if (empty($units)) {
         jsonResponse([]);
     }
@@ -248,16 +227,6 @@ if ($method === 'GET' && $action === 'standings') {
     foreach ($units as $u) {
         $uid = (int)$u['unit_id'];
         $acts = [];
-        if (!empty($st['raw_activities'])) {
-            $items = explode('||', $st['raw_activities']);
-            foreach ($items as $item) {
-                $parts = explode('::', $item);
-                if (count($parts) >= 2) {
-                    $acts[] = [
-                        'name' => $parts[0],
-                        'score' => (float)$parts[1],
-                        'category' => $parts[2] ?? 'Umum'
-                    ];
         $emas = 0;
         $perak = 0;
         $perunggu = 0;
@@ -298,8 +267,6 @@ if ($method === 'GET' && $action === 'standings') {
                 ];
             }
         }
-        $st['activities'] = $acts;
-        unset($st['raw_activities']);
 
         usort($acts, function($a, $b) {
             if ($b['score'] <=> $a['score']) return $b['score'] <=> $a['score'];
@@ -323,7 +290,6 @@ if ($method === 'GET' && $action === 'standings') {
             'activities' => $acts
         ];
     }
-    unset($st);
 
     usort($standings, function($a, $b) {
         return ($b['total_score'] <=> $a['total_score'])
