@@ -165,7 +165,7 @@ if ($method === 'GET' && $action === 'standings') {
         jsonResponse([]);
     }
 
-    $unitIds = array_map(fn($u) => (int)$u['unit_id'], $units);
+    $unitIds = array_map('intval', array_column($units, 'unit_id'));
     $placeholders = implode(',', array_fill(0, count($unitIds), '?'));
 
     // 2. Ambil seluruh skor milik unit-unit tersebut (baik langsung via unit_id maupun via participant_id)
@@ -190,13 +190,19 @@ if ($method === 'GET' && $action === 'standings') {
     });
 
     // Helper normalisasi nama kegiatan agar variasi seperti "Pertolongan Pertama" & "Pertolongan Pertama (PP)"
-    // atau "Ayo Siaga Bencana" & "Ayo Siaga Bencana (ASB)" dikenali sebagai 1 kegiatan yang sama
-    $normalizeActivityKey = function(string $name): string {
-        $clean = mb_strtolower(trim($name), 'UTF-8');
+    // atau "Travelling Kepalangmerahan – Pos ..." vs "-" dikenali sebagai 1 kegiatan yang sama
+    $toLower = function(string $s): string {
+        return function_exists('mb_strtolower') ? mb_strtolower($s, 'UTF-8') : strtolower($s);
+    };
+    $strLen = function(string $s): int {
+        return function_exists('mb_strlen') ? mb_strlen($s, 'UTF-8') : strlen($s);
+    };
+    $normalizeActivityKey = function(string $name) use ($toLower): string {
+        $clean = $toLower(trim($name));
         $clean = preg_replace('/\s*\([^)]*\)\s*/u', ' ', $clean);
         $clean = preg_replace('/[^a-z0-9\s]/u', ' ', $clean);
         $clean = preg_replace('/\s+/u', ' ', trim($clean));
-        return $clean !== '' ? $clean : mb_strtolower(trim($name), 'UTF-8');
+        return $clean !== '' ? $clean : $toLower(trim($name));
     };
 
     // 3. Kelompokkan skor per unit -> per kegiatan (canonical key)
@@ -244,7 +250,7 @@ if ($method === 'GET' && $action === 'standings') {
                 $bestCategory = $chosen[0]['category'];
                 foreach ($chosen as $item) {
                     $sum += $item['score'];
-                    if (mb_strlen($item['name'], 'UTF-8') > mb_strlen($bestName, 'UTF-8')) {
+                    if ($strLen($item['name']) > $strLen($bestName)) {
                         $bestName = $item['name'];
                     }
                 }
