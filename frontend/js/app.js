@@ -2216,7 +2216,7 @@ const App = {
                 </tr>
               </thead>
               <tbody>
-                ${eventScores.map((esc, i) => {
+                ${eventScores.slice(0, 3).map((esc, i) => {
                   const sc = esc.score;
                   let gradeText = 'Grade D';
                   let gradeColor = 'background: #f1f5f9; color: #475569;';
@@ -2224,8 +2224,8 @@ const App = {
                   else if (sc >= 80) { gradeText = 'Grade B (Baik)'; gradeColor = 'background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; font-weight: 800;'; }
                   else if (sc >= 70) { gradeText = 'Grade C (Cukup)'; gradeColor = 'background: #ffedd5; color: #9a3412; border: 1px solid #fed7aa; font-weight: 800;'; }
 
-                  const rankColor = i === 0 ? '#d97706' : (i === 1 ? '#475569' : (i === 2 ? '#b45309' : '#0f172a'));
-                  const rankBadge = i === 0 ? '🏆 Juara 1' : (i === 1 ? '🥈 Juara 2' : (i === 2 ? '🥉 Juara 3' : `#${i + 1}`));
+                  const rankColor = i === 0 ? '#d97706' : (i === 1 ? '#475569' : '#b45309');
+                  const rankBadge = i === 0 ? '🏆 Juara 1' : (i === 1 ? '🥈 Juara 2' : '🥉 Juara 3');
 
                   return `
                     <tr>
@@ -2252,31 +2252,6 @@ const App = {
                     </tr>
                   `;
                 }).join('')}
-
-                ${unscoredUnits.map(u => `
-                  <tr style="background: #fafafa; opacity: 0.85;">
-                    <td style="text-align: center; font-weight: 700; color: #94a3b8; font-size: 0.85rem;">—</td>
-                    <td>
-                      <span style="color: #334155; font-size: 0.92rem; font-weight: 600;">${Utils.escapeHtml(u.unit_name)}</span>
-                    </td>
-                    <td style="text-align: center;">
-                      ${Utils.getLevelBadgeHtml(u.level_category || 'PMR')}
-                    </td>
-                    <td style="text-align: center;">
-                      <span style="font-size: 1.1rem; font-weight: 700; color: #cbd5e1;">—</span>
-                    </td>
-                    <td style="text-align: center;">
-                      <span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-size: 0.73rem; padding: 3px 8px; border-radius: 6px; font-weight: 600;">
-                        <i class="fa-regular fa-clock"></i> Belum Dinilai
-                      </span>
-                    </td>
-                    <td style="text-align: center;">
-                      <button type="button" class="btn btn-outline btn-xs" style="padding: 3px 8px; font-size: 0.72rem; border-radius: 6px; color: #0284c7; border-color: #bae6fd; background: #f0f9ff; font-weight: 700;" onclick="App.openPublicUnitScoreDetail(${u.unit_id})">
-                        <i class="fa-solid fa-list-ul"></i> Detail
-                      </button>
-                    </td>
-                  </tr>
-                `).join('')}
               </tbody>
             </table>
           </div>
@@ -2407,7 +2382,7 @@ const App = {
       </div>
     ` : '';
 
-    const tableRows = filtered.map((s, idx) => {
+    const tableRows = top3.map((s, idx) => {
       const lvl = (s.level_category || '').toLowerCase();
       let badgeStyle = 'background: #fee2e2; color: #991b1b;';
       if (lvl.includes('madya')) badgeStyle = 'background: #e0f2fe; color: #0369a1;';
@@ -2476,7 +2451,7 @@ const App = {
 
     const standingsMobileCards = `
       <div class="standings-mobile-cards">
-        ${filtered.map((s, idx) => {
+        ${top3.map((s, idx) => {
           const lvl = (s.level_category || '').toLowerCase();
           let badgeStyle = 'background: #fee2e2; color: #991b1b;';
           if (lvl.includes('madya')) badgeStyle = 'background: #e0f2fe; color: #0369a1;';
