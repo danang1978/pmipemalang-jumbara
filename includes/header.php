@@ -24,14 +24,47 @@ else if ($favExt === 'jpg' || $favExt === 'jpeg') $favType = 'image/jpeg';
 else if ($favExt === 'webp') $favType = 'image/webp';
 else if ($favExt === 'png') $favType = 'image/png';
 ?>
+<?php
+$scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') ? 'https' : 'http';
+$host = $_SERVER['HTTP_HOST'] ?? '';
+$origin = $host ? ($scheme . '://' . $host) : '';
+$currentUrl = $origin ? ($origin . ($_SERVER['REQUEST_URI'] ?? $baseUrl)) : $baseUrl;
+$metaTitle = trim(($settings['app_name'] ?? 'JUMBARA PMR 2026') . ' - Palang Merah Indonesia');
+$metaDesc = trim($settings['app_subtitle'] ?? '');
+if ($metaDesc === '' || stripos($metaDesc, 'PHP') !== false) {
+    $metaDesc = 'Portal Resmi Informasi, Pendaftaran Peserta, Jadwal Kegiatan, dan Klasemen Skor JUMBARA (Jumpa Bakti Gembira) PMR Palang Merah Indonesia.';
+}
+$metaImageRaw = !empty($eventLogoUrl) ? $eventLogoUrl : $logoUrl;
+if (strpos($metaImageRaw, 'http') === 0) {
+    $metaImage = $metaImageRaw;
+} else {
+    $metaImage = $origin ? ($origin . '/' . ltrim($metaImageRaw, '/')) : $metaImageRaw;
+}
+?>
 <!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <base href="<?php echo htmlspecialchars($baseUrl); ?>">
-  <title id="pageTitle"><?php echo htmlspecialchars($settings['app_name']); ?> - Palang Merah Indonesia</title>
-  <meta name="description" content="Sistem Informasi & Management Kegiatan JUMBARA (Jumpa Bakti Gembira) PMR PMI Kabupaten. Structured Native PHP & MySQL.">
+  <title id="pageTitle"><?php echo htmlspecialchars($metaTitle); ?></title>
+  <meta name="description" content="<?php echo htmlspecialchars($metaDesc); ?>">
+
+  <!-- Open Graph & Social Share Preview -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="<?php echo htmlspecialchars($settings['app_name'] ?? 'JUMBARA PMR'); ?>">
+  <meta property="og:title" content="<?php echo htmlspecialchars($metaTitle); ?>">
+  <meta property="og:description" content="<?php echo htmlspecialchars($metaDesc); ?>">
+  <meta property="og:url" content="<?php echo htmlspecialchars($currentUrl); ?>">
+  <?php if (!empty($metaImage)): ?>
+  <meta property="og:image" content="<?php echo htmlspecialchars($metaImage); ?>">
+  <?php endif; ?>
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="<?php echo htmlspecialchars($metaTitle); ?>">
+  <meta name="twitter:description" content="<?php echo htmlspecialchars($metaDesc); ?>">
+  <?php if (!empty($metaImage)): ?>
+  <meta name="twitter:image" content="<?php echo htmlspecialchars($metaImage); ?>">
+  <?php endif; ?>
   
   <script>
     window.APP_BASE_URL = '<?php echo htmlspecialchars($baseUrl); ?>';

@@ -23,7 +23,7 @@ const App = {
     contact_hours: 'Senin - Jumat: 08.00 - 16.00 WIB',
     contact_wa: '081234567890',
     footer_about: 'Ajang evaluasi dan pembinaan generasi muda Palang Merah Remaja (Mula, Madya, Wira) dalam mewujudkan Tri Bakti PMR.',
-    footer_copyright: '© 2026 Palang Merah Indonesia Kabupaten. Structured Native PHP & MySQL Application.',
+    footer_copyright: '© 2026 Palang Merah Indonesia Kabupaten Pemalang. Seluruh Hak Cipta Dilindungi.',
     app_logo: 'frontend/images/logo-pmi.svg',
     event_logo: 'frontend/images/logo-jumbara-xii.png',
     app_favicon: 'frontend/favicon.svg',
@@ -11834,7 +11834,7 @@ const App = {
 
                 <div class="form-group" style="grid-column: 1 / -1;">
                   <label class="form-label">Teks Hak Cipta / Copyright Footer *</label>
-                  <input type="text" id="setFooterCopyright" value="${Utils.escapeHtml(s.footer_copyright || '© 2026 Palang Merah Indonesia Kabupaten. Structured Native PHP & MySQL Application.')}" required style="width: 100%;">
+                  <input type="text" id="setFooterCopyright" value="${Utils.escapeHtml(s.footer_copyright || '© 2026 Palang Merah Indonesia Kabupaten Pemalang. Seluruh Hak Cipta Dilindungi.')}" required style="width: 100%;">
                 </div>
               </div>
             </div>

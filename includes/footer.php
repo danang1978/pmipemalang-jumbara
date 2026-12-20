@@ -42,7 +42,7 @@ $settings = getAppSettings();
       </div>
     </div>
     <div class="footer-bottom">
-      <p id="footerCopyright"><?php echo htmlspecialchars($settings['footer_copyright'] ?? '© 2026 Palang Merah Indonesia Kabupaten. Structured Native PHP & MySQL Application.'); ?></p>
+      <p id="footerCopyright"><?php echo htmlspecialchars($settings['footer_copyright'] ?? '© 2026 Palang Merah Indonesia Kabupaten Pemalang. Seluruh Hak Cipta Dilindungi.'); ?></p>
     </div>
   </footer>
 
