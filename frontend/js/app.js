@@ -1428,7 +1428,7 @@ const App = {
       const events = await API.getEvents();
       const announcements = await API.getAnnouncements();
       const rawStandings = await API.getStandings();
-      const standings = (rawStandings || []).filter(s => Utils.isPmrUnit({ level_category: s.level_category, name: s.unit_name || s.name }));
+      const standings = this.deduplicateStandings((rawStandings || []).filter(s => Utils.isPmrUnit({ level_category: s.level_category, name: s.unit_name || s.name })));
       const participantsRes = await API.getParticipants({ limit: 1 });
       const totalParticipants = participantsRes.pagination ? participantsRes.pagination.total : (Array.isArray(participantsRes) ? participantsRes.length : 0);
       const groupStats = participantsRes.group_stats || null;
@@ -4302,7 +4302,7 @@ const App = {
 
     try {
       const rawStandings = await API.getStandings();
-      const standings = (rawStandings || []).filter(s => Utils.isPmrUnit({ level_category: s.level_category, name: s.unit_name || s.name }));
+      const standings = this.deduplicateStandings((rawStandings || []).filter(s => Utils.isPmrUnit({ level_category: s.level_category, name: s.unit_name || s.name })));
       if (!standings || !standings.length) {
         container.innerHTML = `
           <div style="text-align: center; padding: 1.5rem; color: #94a3b8; font-size: 0.85rem;">
@@ -5255,12 +5255,24 @@ const App = {
 
               <div class="peserta-info-card">
                 <div class="peserta-info-header" style="display: flex; justify-content: space-between; align-items: center;">
-                  <span><i class="fa-solid fa-list-check" style="color: #4338ca;"></i> Draft & Riwayat Nilai Saya</span>
+                  <span><i class="fa-solid fa-list-check" style="color: #4338ca;"></i> Draft & Riwayat Entry Nilai</span>
                   <button type="button" class="btn btn-outline btn-xs" onclick="App.loadPenilaiRiwayat()" style="font-size: 0.72rem; padding: 2px 8px; border-radius: 6px;">
                     <i class="fa-solid fa-rotate"></i> Refresh
                   </button>
                 </div>
-                <div id="penilaiRiwayatContainer" style="padding-top: 0.5rem;">
+                <div style="display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.65rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.65rem;">
+                  <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+                    <select id="penilaiRiwayatFilterEvent" class="form-control" style="flex: 1; min-width: 170px; font-size: 0.8rem; padding: 0.4rem 0.55rem;" onchange="App.renderPenilaiRiwayatList()">
+                      <option value="">-- Semua Kegiatan --</option>
+                    </select>
+                    <select id="penilaiRiwayatScope" class="form-control" style="width: 135px; font-size: 0.8rem; padding: 0.4rem 0.55rem;" onchange="App.renderPenilaiRiwayatList()">
+                      <option value="mine">Nilai Saya</option>
+                      <option value="all">Semua Juri</option>
+                    </select>
+                  </div>
+                  <input type="search" id="penilaiRiwayatSearch" class="form-control" placeholder="Cari nama peserta, unit, atau juri..." style="font-size: 0.8rem; padding: 0.4rem 0.6rem;" oninput="App.renderPenilaiRiwayatList()">
+                </div>
+                <div id="penilaiRiwayatContainer" style="padding-top: 0.6rem;">
                   <!-- Loaded by loadPenilaiRiwayat -->
                 </div>
               </div>
@@ -5423,60 +5435,133 @@ const App = {
   async loadPenilaiRiwayat() {
     const container = document.getElementById('penilaiRiwayatContainer');
     if (!container) return;
-    container.innerHTML = '<p style="text-align: center; padding: 2rem 0; color: #64748b;"><i class="fa-solid fa-spinner fa-spin"></i> Memuat riwayat penilaian Anda...</p>';
+    container.innerHTML = '<p style="text-align: center; padding: 2rem 0; color: #64748b;"><i class="fa-solid fa-spinner fa-spin"></i> Memuat riwayat penilaian...</p>';
     try {
-      const scores = await API.getScores();
-      const myScores = (scores || []).filter(sc => String(sc.evaluator_user_id) === String(this.currentUser.id) || sc.judge_name === this.currentUser.full_name || sc.judge_name === this.currentUser.username);
+      const [scores, events] = await Promise.all([
+        API.getScores({ all: 'true' }),
+        (!this.cachedEvents || !this.cachedEvents.length) ? API.getEvents().catch(() => []) : Promise.resolve(this.cachedEvents)
+      ]);
+      this.cachedPenilaiScores = Array.isArray(scores) ? scores : [];
+      if (Array.isArray(events) && events.length) this.cachedEvents = events;
 
-      if (!myScores.length) {
-        container.innerHTML = `
-          <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 2rem 1rem; text-align: center; color: #64748b;">
-            <i class="fa-solid fa-clipboard-list" style="font-size: 2.5rem; color: #cbd5e1; margin-bottom: 0.75rem; display: block;"></i>
-            <strong style="display: block; font-size: 0.95rem; color: #334155;">Belum Ada Riwayat Penilaian</strong>
-            <span style="font-size: 0.8rem; display: block; margin-top: 0.25rem;">Anda belum menginput nilai kegiatan. Klik 'Input Nilai' untuk mulai menilai.</span>
-          </div>
-        `;
-        return;
+      const filterSelect = document.getElementById('penilaiRiwayatFilterEvent');
+      if (filterSelect) {
+        const cur = filterSelect.value;
+        const options = this.buildKegiatanFilterOptions(this.cachedPenilaiScores, this.cachedEvents || []);
+        filterSelect.innerHTML = `<option value="">-- Semua Kegiatan (${this.cachedPenilaiScores.length}) --</option>` +
+          options.map(o => `<option value="${Utils.escapeHtml(o.value)}">${Utils.escapeHtml(o.label)}</option>`).join('');
+        if (cur && options.some(o => o.value === cur)) filterSelect.value = cur;
       }
 
-      container.innerHTML = `
-        <div style="display: flex; flex-direction: column; gap: 0.65rem;">
-          ${myScores.map(sc => {
-            const isValidated = sc.status === 'validated' || sc.status === 'final';
-            const targetLabel = sc.participant_name ? `${Utils.escapeHtml(sc.participant_name)} (${Utils.escapeHtml(sc.unit_name)})` : Utils.escapeHtml(sc.unit_name);
-            return `
-              <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 0.85rem; box-shadow: 0 1px 4px rgba(0,0,0,0.04);">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.35rem;">
-                  <div>
-                    <strong style="font-size: 0.92rem; color: #0f172a; display: block;">${Utils.escapeHtml(sc.branch_name || 'Kegiatan')}</strong>
-                    <span style="font-size: 0.78rem; color: #475569;">Target: <strong>${targetLabel}</strong></span>
-                  </div>
-                  ${isValidated 
-                    ? '<span class="badge" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; font-size:0.7rem; padding: 2px 6px; font-weight:700;"><i class="fa-solid fa-lock"></i> Terkunci</span>'
-                    : '<span class="badge" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-size:0.7rem; padding: 2px 6px; font-weight:700;"><i class="fa-solid fa-clock"></i> Draft</span>'
-                  }
-                </div>
-                <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px dashed #e2e8f0; padding-top: 0.45rem; margin-top: 0.35rem;">
-                  <span style="font-size: 0.88rem; font-weight: 800; color: #166534;">Total: ${sc.score_val} Poin (${sc.grade})</span>
-                  ${!isValidated ? `
-                    <div style="display: flex; gap: 0.35rem; align-items: center;">
-                      <button class="btn btn-warning btn-xs" onclick="App.openEditScoreModal(${sc.id})" style="font-size: 0.72rem; padding: 3px 8px; color: #78350f; background: #fef3c7; border: 1px solid #fde68a; font-weight: 700; border-radius: 6px;">
-                        <i class="fa-solid fa-pen-to-square"></i> Edit
-                      </button>
-                      <button class="btn btn-danger btn-xs" onclick="App.handleDeleteScore(${sc.id})" style="font-size: 0.72rem; padding: 3px 8px; border-radius: 6px;">
-                        <i class="fa-solid fa-trash"></i> Hapus
-                      </button>
-                    </div>
-                  ` : '<span style="font-size: 0.72rem; color: #94a3b8;"><i class="fa-solid fa-lock"></i> Divalidasi</span>'}
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      `;
+      this.renderPenilaiRiwayatList();
     } catch (err) {
       container.innerHTML = `<p style="color: red; text-align: center;">Gagal memuat riwayat: ${Utils.escapeHtml(err.message)}</p>`;
     }
+  },
+
+  renderPenilaiRiwayatList() {
+    const container = document.getElementById('penilaiRiwayatContainer');
+    if (!container) return;
+
+    const allScores = this.cachedPenilaiScores || [];
+    const scope = document.getElementById('penilaiRiwayatScope')?.value || 'mine';
+    const selectedKegiatan = document.getElementById('penilaiRiwayatFilterEvent')?.value || '';
+    const searchQuery = (document.getElementById('penilaiRiwayatSearch')?.value || '').trim().toLowerCase();
+
+    const curUserId = String(this.currentUser?.id || '');
+    const curFullName = String(this.currentUser?.full_name || '').trim().toLowerCase();
+    const curUsername = String(this.currentUser?.username || '').trim().toLowerCase();
+
+    const isMine = (sc) => {
+      if (curUserId && String(sc.evaluator_user_id || '') === curUserId) return true;
+      const jn = String(sc.judge_name || '').trim().toLowerCase();
+      const evU = String(sc.evaluator_username || '').trim().toLowerCase();
+      if (curFullName && jn === curFullName) return true;
+      if (curUsername && (jn === curUsername || evU === curUsername)) return true;
+      return false;
+    };
+
+    const filtered = allScores.filter(sc => {
+      if (scope === 'mine' && !isMine(sc)) return false;
+      if (selectedKegiatan && !this.matchesKegiatanFilter(sc, selectedKegiatan)) return false;
+      if (searchQuery) {
+        const hay = [sc.branch_name, sc.event_title, sc.unit_name, sc.participant_name, sc.judge_name, sc.notes]
+          .filter(Boolean).join(' ').toLowerCase();
+        if (!hay.includes(searchQuery)) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      const hint = scope === 'mine' && allScores.length > 0
+        ? `Belum ada nilai atas nama Anda yang cocok. Terdapat ${allScores.length} nilai dari juri lain — ubah filter ke <strong>Semua Juri</strong> untuk melihatnya.`
+        : 'Tidak ada data riwayat nilai yang cocok dengan filter ini.';
+      container.innerHTML = `
+        <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 1.5rem 1rem; text-align: center; color: #64748b;">
+          <i class="fa-solid fa-clipboard-list" style="font-size: 2.2rem; color: #cbd5e1; margin-bottom: 0.6rem; display: block;"></i>
+          <strong style="display: block; font-size: 0.92rem; color: #334155;">Belum Ada Data Tampil</strong>
+          <span style="font-size: 0.78rem; display: block; margin-top: 0.3rem;">${hint}</span>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = `
+      <div style="font-size: 0.76rem; color: #475569; margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center;">
+        <span>Menampilkan <strong>${filtered.length}</strong> dari <strong>${allScores.length}</strong> entri nilai</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+        ${filtered.map((sc, idx) => {
+          const isValidated = sc.status === 'validated' || sc.status === 'final';
+          const canEdit = !isValidated && (isMine(sc) || this.currentUser?.role === 'kabupaten');
+          const targetLabel = sc.participant_name ? `${Utils.escapeHtml(sc.participant_name)} (${Utils.escapeHtml(sc.unit_name || '-')})` : Utils.escapeHtml(sc.unit_name || '-');
+          const hasAspects = sc.aspect_details && sc.aspect_details.length > 0;
+          const timeStr = this.formatScoreTimestamp(sc.created_at);
+          return `
+            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 0.85rem; box-shadow: 0 1px 4px rgba(0,0,0,0.04);">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.4rem; margin-bottom: 0.35rem;">
+                <div>
+                  <span style="font-size: 0.7rem; color: #94a3b8; font-weight: 700;">#${idx + 1}</span>
+                  <strong style="font-size: 0.9rem; color: #0f172a;">${Utils.escapeHtml(sc.branch_name || sc.event_title || 'Kegiatan')}</strong>
+                  ${this.formatScoreCategoryBadge(sc.category_type || sc.event_category)}
+                  <div style="font-size: 0.76rem; color: #475569; margin-top: 2px;">
+                    Sasaran: <strong>${targetLabel}</strong> &bull; ${Utils.getLevelBadgeHtml(sc.pmr_level)}
+                  </div>
+                  <div style="font-size: 0.71rem; color: #64748b; margin-top: 2px;">
+                    Penilai: ${Utils.escapeHtml(sc.judge_name || sc.evaluator_username || 'Juri')}${timeStr ? ` &bull; ${Utils.escapeHtml(timeStr)}` : ''}
+                  </div>
+                </div>
+                ${isValidated
+                  ? '<span class="badge" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; font-size:0.7rem; padding: 2px 6px; font-weight:700; white-space: nowrap;"><i class="fa-solid fa-lock"></i> Terkunci</span>'
+                  : '<span class="badge" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-size:0.7rem; padding: 2px 6px; font-weight:700; white-space: nowrap;"><i class="fa-solid fa-clock"></i> Draft</span>'
+                }
+              </div>
+              ${hasAspects ? `
+                <div style="display: flex; flex-wrap: wrap; gap: 3px; margin: 0.35rem 0;">
+                  ${sc.aspect_details.map(a => `<span style="font-size: 0.7rem; background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; padding: 1px 5px; border-radius: 4px; font-weight: 700;">${Utils.escapeHtml(a.aspect_name)}: ${a.score_val}${a.max_score ? '/' + a.max_score : ''}</span>`).join('')}
+                </div>
+              ` : ''}
+              <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px dashed #e2e8f0; padding-top: 0.45rem; margin-top: 0.35rem;">
+                <div style="display: flex; align-items: center; gap: 0.4rem;">
+                  <span style="font-size: 0.9rem; font-weight: 800; color: #166534;">${sc.score_val} Poin</span>
+                  ${this.formatScoreGradeBadge(sc.grade)}
+                </div>
+                ${canEdit ? `
+                  <div style="display: flex; gap: 0.35rem; align-items: center;">
+                    <button type="button" class="btn btn-warning btn-xs" onclick="App.openEditScoreModal(${sc.id})" style="font-size: 0.72rem; padding: 3px 8px; color: #78350f; background: #fef3c7; border: 1px solid #fde68a; font-weight: 700; border-radius: 6px;">
+                      <i class="fa-solid fa-pen-to-square"></i> Edit
+                    </button>
+                    <button type="button" class="btn btn-danger btn-xs" onclick="App.handleDeleteScore(${sc.id})" style="font-size: 0.72rem; padding: 3px 8px; border-radius: 6px;">
+                      <i class="fa-solid fa-trash"></i> Hapus
+                    </button>
+                  </div>
+                ` : `<span style="font-size: 0.72rem; color: #94a3b8;">${isValidated ? '<i class="fa-solid fa-lock"></i> Divalidasi' : 'Juri Lain'}</span>`}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
   },
 
   // =========================================================================
@@ -9552,22 +9637,43 @@ const App = {
             </div>
 
             <!-- TOOLBAR FILTER -->
-            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1.2rem; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.85rem;">
-              <div style="flex: 1; min-width: 220px;">
-                <label class="form-label" style="font-size: 0.8rem; font-weight: 700; margin-bottom: 0.25rem;">Filter Kegiatan / Cabang Lomba:</label>
-                <select id="rekapFilterEventSelect" class="form-control" style="font-size: 0.85rem;" onchange="App.filterRekapScores()">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.65rem; margin-bottom: 0.9rem; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.85rem; align-items: end;">
+              <div>
+                <label for="rekapFilterEventSelect" class="form-label" style="font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem; display: block; color: #334155;">Filter Kegiatan / Cabang Lomba:</label>
+                <select id="rekapFilterEventSelect" class="form-control" style="font-size: 0.84rem;" onchange="App.filterRekapScores()">
                   <option value="">-- Semua Kegiatan / Cabang --</option>
                 </select>
               </div>
-              <div style="min-width: 200px;">
-                <label class="form-label" style="font-size: 0.8rem; font-weight: 700; margin-bottom: 0.25rem;">Filter Tipe Sasaran:</label>
-                <select id="rekapFilterTargetTypeSelect" class="form-control" style="font-size: 0.85rem;" onchange="App.filterRekapScores()">
+              <div>
+                <label for="rekapFilterTargetTypeSelect" class="form-label" style="font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem; display: block; color: #334155;">Filter Tipe Sasaran:</label>
+                <select id="rekapFilterTargetTypeSelect" class="form-control" style="font-size: 0.84rem;" onchange="App.filterRekapScores()">
                   <option value="">-- Semua Sasaran --</option>
                   <option value="peserta">👤 Perorangan / Peserta</option>
                   <option value="kontingen">🏫 Kontingen / Unit Sekolah</option>
                 </select>
               </div>
+              <div>
+                <label for="rekapFilterLevelSelect" class="form-label" style="font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem; display: block; color: #334155;">Tingkat PMR:</label>
+                <select id="rekapFilterLevelSelect" class="form-control" style="font-size: 0.84rem;" onchange="App.filterRekapScores()">
+                  <option value="">-- Semua Tingkat --</option>
+                  <option value="Mula">PMR Mula</option>
+                  <option value="Madya">PMR Madya</option>
+                  <option value="Wira">PMR Wira</option>
+                  <option value="Semua">Umum / Semua</option>
+                </select>
+              </div>
+              <div>
+                <label for="rekapSearchInput" class="form-label" style="font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem; display: block; color: #334155;">Cari Peserta / Unit:</label>
+                <div style="display: flex; gap: 0.35rem;">
+                  <input type="search" id="rekapSearchInput" class="form-control" placeholder="Ketik nama unit / peserta..." style="font-size: 0.84rem;" oninput="App.filterRekapScores()">
+                  <button type="button" class="btn btn-outline btn-sm" onclick="App.resetRekapScoresFilter()" title="Reset Filter" style="white-space: nowrap; padding: 0 0.65rem;">
+                    <i class="fa-solid fa-xmark"></i>
+                  </button>
+                </div>
+              </div>
             </div>
+
+            <div id="rekapScoresSummary" style="margin-bottom: 0.85rem;"></div>
 
             <div id="rekapEventScoresTableContainer">
               <p style="color: var(--text-muted); font-size: 0.85rem;">Memuat rekap nilai per kegiatan...</p>
@@ -9609,7 +9715,7 @@ const App = {
           </div>
         </div>
 
-        <!-- SUB-TAB 4: RIWAYAT ENTRY NILAI JURI -->
+        <!-- SUB-TAB 5: RIWAYAT ENTRY NILAI JURI -->
         <div id="penilaianSubTabRiwayat" style="display: ${activeSubTab === 'riwayat' ? 'block' : 'none'};">
           <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1.2rem; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
@@ -9617,12 +9723,60 @@ const App = {
                 <h4 style="margin: 0 0 0.25rem 0; color: var(--secondary); font-size: 1.05rem; font-weight: 700;">
                   <i class="fa-solid fa-clock-rotate-left" style="color: #059669;"></i> Transkrip & Riwayat Entry Nilai Juri
                 </h4>
-                <small style="color: #64748b;">Daftar penilaian yang telah dimasukkan oleh juri beserta rincian nilai per aspek</small>
+                <small style="color: #64748b;">Seluruh riwayat penilaian yang masuk, dilengkapi filter kegiatan, tingkat PMR, status validasi, dan pencarian</small>
               </div>
-              <button class="btn btn-primary btn-sm" style="background: #16a34a; border-color: #16a34a;" onclick="App.switchPenilaianSubTab('entry')">
-                <i class="fa-solid fa-clipboard-check"></i> Input Nilai Baru
-              </button>
+              <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="App.loadStandingsAndScores()" title="Muat Ulang Data">
+                  <i class="fa-solid fa-rotate"></i> Refresh
+                </button>
+                <button type="button" class="btn btn-primary btn-sm" style="background: #16a34a; border-color: #16a34a;" onclick="App.switchPenilaianSubTab('entry')">
+                  <i class="fa-solid fa-clipboard-check"></i> Input Nilai Baru
+                </button>
+              </div>
             </div>
+
+            <!-- TOOLBAR FILTER RIWAYAT ENTRY NILAI -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.65rem; margin-bottom: 0.9rem; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.85rem; align-items: end;">
+              <div style="grid-column: span 1;">
+                <label for="riwayatFilterEventSelect" class="form-label" style="font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem; display: block; color: #334155;">
+                  <i class="fa-solid fa-filter" style="color: #059669;"></i> Filter Kegiatan / Cabang
+                </label>
+                <select id="riwayatFilterEventSelect" class="form-control" style="font-size: 0.84rem;" onchange="App.filterRiwayatScores()">
+                  <option value="">-- Semua Kegiatan / Cabang --</option>
+                </select>
+              </div>
+              <div>
+                <label for="riwayatFilterLevelSelect" class="form-label" style="font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem; display: block; color: #334155;">Tingkat PMR</label>
+                <select id="riwayatFilterLevelSelect" class="form-control" style="font-size: 0.84rem;" onchange="App.filterRiwayatScores()">
+                  <option value="">-- Semua Tingkat --</option>
+                  <option value="Mula">PMR Mula</option>
+                  <option value="Madya">PMR Madya</option>
+                  <option value="Wira">PMR Wira</option>
+                  <option value="Semua">Umum / Semua</option>
+                </select>
+              </div>
+              <div>
+                <label for="riwayatFilterStatusSelect" class="form-label" style="font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem; display: block; color: #334155;">Status Validasi</label>
+                <select id="riwayatFilterStatusSelect" class="form-control" style="font-size: 0.84rem;" onchange="App.filterRiwayatScores()">
+                  <option value="">-- Semua Status --</option>
+                  <option value="draft">Draft (Belum Divalidasi)</option>
+                  <option value="validated">Terkunci (Sudah Divalidasi)</option>
+                </select>
+              </div>
+              <div>
+                <label for="riwayatSearchInput" class="form-label" style="font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem; display: block; color: #334155;">Cari Unit / Peserta / Juri</label>
+                <div style="display: flex; gap: 0.35rem;">
+                  <input type="search" id="riwayatSearchInput" class="form-control" placeholder="Ketik nama unit, peserta, juri..." style="font-size: 0.84rem;" oninput="App.filterRiwayatScores()">
+                  <button type="button" class="btn btn-outline btn-sm" onclick="App.resetRiwayatScoresFilter()" title="Reset Semua Filter" style="white-space: nowrap; padding: 0 0.65rem;">
+                    <i class="fa-solid fa-xmark"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- RINGKASAN JUMLAH DATA -->
+            <div id="riwayatScoresSummary" style="margin-bottom: 0.85rem;"></div>
+
             <div id="scoresLogTableContainer">
               <p style="color: var(--text-muted);">Memuat data nilai...</p>
             </div>
@@ -9681,17 +9835,21 @@ const App = {
     const standingsContainer = document.getElementById('standingsTableContainer');
     const scoresContainer = document.getElementById('scoresLogTableContainer');
 
-    try {
-      const rawStandings = await API.getStandings();
-      const standings = (rawStandings || []).filter(s => Utils.isPmrUnit({ level_category: s.level_category, name: s.unit_name || s.name }));
-      const scores = await API.getScores();
-      this.cachedScores = scores || [];
+    const [standingsRes, scoresRes, eventsRes] = await Promise.allSettled([
+      API.getStandings(),
+      API.getScores({ all: 'true' }),
+      (!this.cachedEvents || !this.cachedEvents.length) ? API.getEvents() : Promise.resolve(this.cachedEvents)
+    ]);
 
-      this.loadRekapScoresFilterOptions();
-      this.filterRekapScores();
-      this.loadRekapUnitTable();
+    if (eventsRes.status === 'fulfilled' && Array.isArray(eventsRes.value)) {
+      this.cachedEvents = eventsRes.value;
+    }
 
-      if (standingsContainer) {
+    if (standingsContainer) {
+      if (standingsRes.status === 'fulfilled') {
+        const rawStandings = standingsRes.value;
+        const standings = (rawStandings || []).filter(s => Utils.isPmrUnit({ level_category: s.level_category, name: s.unit_name || s.name }));
+
         const renderAdminActivityChips = (activities) => {
           if (!activities || !activities.length) return '<span style="color: #94a3b8; font-size: 0.72rem; font-style: italic;">Belum ada nilai</span>';
           return `
@@ -9755,148 +9913,481 @@ const App = {
         `;
 
         standingsContainer.innerHTML = desktopStandings + mobileStandings;
+      } else {
+        console.error('Error loading standings:', standingsRes.reason);
+        standingsContainer.innerHTML = `<p style="color: #dc2626; font-size: 0.85rem;">Gagal memuat klasemen skor: ${Utils.escapeHtml(standingsRes.reason?.message || 'Kesalahan server')}</p>`;
       }
+    }
 
+    if (scoresRes.status === 'fulfilled') {
+      this.cachedScores = Array.isArray(scoresRes.value) ? scoresRes.value : [];
+      this.loadRekapScoresFilterOptions();
+      this.filterRekapScores();
+      this.loadRekapUnitTable();
+      this.loadRiwayatScoresFilterOptions();
+      this.filterRiwayatScores();
+    } else {
+      console.error('Error loading scores:', scoresRes.reason);
       if (scoresContainer) {
-        const isKab = this.currentUser && this.currentUser.role === 'kabupaten';
+        scoresContainer.innerHTML = `<p style="color: #dc2626; font-size: 0.85rem; text-align: center; padding: 1.5rem 0;">Gagal memuat riwayat entry nilai: ${Utils.escapeHtml(scoresRes.reason?.message || 'Kesalahan server')}</p>`;
+      }
+    }
+  },
 
-        const desktopScores = `
-          <div class="scores-desktop-table table-responsive">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Kegiatan / Cabang</th>
-                  <th>Sasaran (Peserta / Unit)</th>
-                  <th>Tingkat</th>
-                  <th>Score Perolehan per Aspek</th>
-                  <th style="text-align: center;">Skor Total</th>
-                  <th style="text-align: center;">Predikat Skor</th>
-                  <th style="text-align: center;">Status Validasi</th>
-                  <th style="text-align: center; min-width: 200px; white-space: nowrap;">AKSI</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${scores.map(sc => {
-                  const targetLabel = sc.participant_name ? `${Utils.escapeHtml(sc.participant_name)} (${Utils.escapeHtml(sc.unit_name)})` : Utils.escapeHtml(sc.unit_name);
-                  const isValidated = sc.status === 'validated' || sc.status === 'final';
+  formatScoreGradeBadge(grade) {
+    const g = String(grade || 'Peserta');
+    if (g === 'Emas') {
+      return '<span class="badge" style="background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; font-size: 0.72rem; padding: 2px 7px; font-weight: 800;">🥇 Emas</span>';
+    }
+    if (g === 'Perak') {
+      return '<span class="badge" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; font-size: 0.72rem; padding: 2px 7px; font-weight: 800;">🥈 Perak</span>';
+    }
+    if (g === 'Perunggu') {
+      return '<span class="badge" style="background: #ffedd5; color: #9a3412; border: 1px solid #fdba74; font-size: 0.72rem; padding: 2px 7px; font-weight: 800;">🥉 Perunggu</span>';
+    }
+    return `<span class="badge" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 0.72rem; padding: 2px 7px; font-weight: 700;">${Utils.escapeHtml(g)}</span>`;
+  },
 
-                  const hasAspects = sc.aspect_details && sc.aspect_details.length > 0;
-                  const scoreValuesHtml = hasAspects
-                    ? sc.aspect_details.map(a => `<span style="font-size: 0.75rem; background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; padding: 2px 6px; border-radius: 4px; display: inline-block; margin: 1px; font-weight: 700;">${Utils.escapeHtml(a.aspect_name)}: ${a.score_val} Poin</span>`).join(' ')
-                    : `<span style="font-size: 0.75rem; color: #475569;">${sc.score_val} Poin</span>`;
+  formatScoreCategoryBadge(cat) {
+    const c = String(cat || 'Umum');
+    const styles = {
+      Jumpa: 'background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;',
+      Bakti: 'background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;',
+      Gembira: 'background: #fdf4ff; color: #a21caf; border: 1px solid #f0abfc;',
+      Umum: 'background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;'
+    };
+    const st = styles[c] || styles.Umum;
+    return `<span style="${st} font-size: 0.68rem; padding: 1px 6px; border-radius: 4px; font-weight: 700; display: inline-block;">${Utils.escapeHtml(c)}</span>`;
+  },
 
-                  const statusBadge = isValidated
-                    ? '<span class="badge" style="background: #dcfce7; color: #15803d; border: 1px solid #86efac; font-size: 0.72rem; padding: 3px 8px; font-weight: 700; white-space: nowrap;"><i class="fa-solid fa-lock"></i> TERKUNCI (Admin Kab)</span>'
-                    : '<span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-size: 0.72rem; padding: 3px 8px; font-weight: 700; white-space: nowrap;"><i class="fa-solid fa-clock"></i> Draft (Penilai)</span>';
+  formatScoreTimestamp(ts) {
+    if (!ts) return '';
+    const formatted = Utils.formatPresensiTime ? Utils.formatPresensiTime(ts) : null;
+    if (formatted) {
+      return `${formatted.date}, ${formatted.time}`;
+    }
+    return Utils.formatDate ? Utils.formatDate(ts) : String(ts);
+  },
 
-                  const actionButtons = isKab ? (
-                    isValidated
-                      ? `<div style="display: flex; gap: 0.35rem; justify-content: center; align-items: center; white-space: nowrap; flex-wrap: nowrap;">
-                           <button type="button" class="btn btn-outline btn-xs" style="white-space: nowrap !important; padding: 4px 8px; font-weight: 700; font-size: 0.75rem; border-radius: 6px; color: #dc2626; border-color: #fca5a5; background: #fff5f5;" onclick="App.handleUnlockScore(${sc.id})" title="Buka Kunci Nilai"><i class="fa-solid fa-lock-open"></i> Buka Kunci</button>
-                           <button type="button" class="btn btn-warning btn-xs" style="white-space: nowrap !important; padding: 4px 8px; font-weight: 700; font-size: 0.75rem; border-radius: 6px; color: #78350f; background: #fef3c7; border: 1px solid #fde68a;" onclick="App.openEditScoreModal(${sc.id})" title="Edit Nilai"><i class="fa-solid fa-pen-to-square"></i> Edit</button>
-                           <button type="button" class="btn btn-danger btn-xs" style="white-space: nowrap !important; padding: 4px 8px; font-weight: 700; font-size: 0.75rem; border-radius: 6px; background: #dc2626; border-color: #dc2626; color: white;" onclick="App.handleDeleteScore(${sc.id})" title="Hapus Nilai"><i class="fa-solid fa-trash"></i></button>
-                         </div>`
-                      : `<div style="display: flex; gap: 0.35rem; justify-content: center; align-items: center; white-space: nowrap; flex-wrap: nowrap;">
-                           <button type="button" class="btn btn-success btn-xs" style="white-space: nowrap !important; padding: 4px 10px; font-weight: 800; font-size: 0.75rem; border-radius: 6px; background: #16a34a; border-color: #16a34a; color: #ffffff; box-shadow: 0 2px 6px rgba(22,163,74,0.25);" onclick="App.handleValidateScore(${sc.id})" title="Validasi & Kunci Nilai"><i class="fa-solid fa-circle-check"></i> Validasi Nilai</button>
-                           <button type="button" class="btn btn-warning btn-xs" style="white-space: nowrap !important; padding: 4px 8px; font-weight: 700; font-size: 0.75rem; border-radius: 6px; color: #78350f; background: #fef3c7; border: 1px solid #fde68a;" onclick="App.openEditScoreModal(${sc.id})" title="Edit Nilai"><i class="fa-solid fa-pen-to-square"></i> Edit</button>
-                           <button type="button" class="btn btn-danger btn-xs" style="white-space: nowrap !important; padding: 4px 8px; font-weight: 700; font-size: 0.75rem; border-radius: 6px; background: #dc2626; border-color: #dc2626; color: white;" onclick="App.handleDeleteScore(${sc.id})" title="Hapus Nilai"><i class="fa-solid fa-trash"></i></button>
-                         </div>`
-                  ) : (
-                    isValidated
-                      ? `<span style="font-size: 0.72rem; color: #15803d; font-weight: 700; background: #dcfce7; padding: 3px 8px; border-radius: 12px; border: 1px solid #86efac; white-space: nowrap;" title="Nilai ini divalidasi oleh Admin Kab dan terkunci"><i class="fa-solid fa-lock"></i> Terkunci</span>`
-                      : `<div style="display: flex; gap: 0.35rem; justify-content: center; white-space: nowrap; flex-wrap: nowrap;">
-                           <button type="button" class="btn btn-warning btn-xs" style="white-space: nowrap !important; padding: 4px 8px; font-weight: 700; font-size: 0.75rem; border-radius: 6px; color: #78350f; background: #fef3c7; border: 1px solid #fde68a;" onclick="App.openEditScoreModal(${sc.id})" title="Edit Draft Nilai"><i class="fa-solid fa-pen-to-square"></i> Edit</button>
-                           <button type="button" class="btn btn-danger btn-xs" style="white-space: nowrap !important; padding: 4px 8px; font-weight: 700; font-size: 0.75rem; border-radius: 6px; background: #dc2626; border-color: #dc2626; color: white;" onclick="App.handleDeleteScore(${sc.id})" title="Hapus Nilai Draft"><i class="fa-solid fa-trash"></i></button>
-                         </div>`
-                  );
+  deduplicateStandings(list) {
+    if (!Array.isArray(list)) return [];
+    return list.map(st => {
+      const acts = Array.isArray(st.activities) ? st.activities : [];
+      if (!acts.length) return st;
 
-                  return `
-                    <tr>
-                      <td><strong>${Utils.escapeHtml(sc.branch_name)}</strong> ${sc.judge_name ? `<br><small style="color: #64748b;">Penilai: ${Utils.escapeHtml(sc.judge_name)}</small>` : ''}</td>
-                      <td>${targetLabel}</td>
-                      <td>${Utils.getLevelBadgeHtml(sc.pmr_level)}</td>
-                      <td style="max-width: 240px;">${scoreValuesHtml}</td>
-                      <td style="text-align: center;"><strong style="font-size: 1rem; color: var(--primary);">${sc.score_val}</strong></td>
-                      <td style="text-align: center;"><span class="status-badge ${sc.grade === 'Emas' ? 'badge-pending' : 'badge-unit'}">${sc.grade}</span></td>
-                      <td style="text-align: center; white-space: nowrap;">${statusBadge}</td>
-                      <td style="text-align: center; white-space: nowrap; min-width: 200px;">${actionButtons}</td>
-                    </tr>
-                  `;
-                }).join('')}
-              </tbody>
-            </table>
+      const grouped = new Map();
+      acts.forEach(a => {
+        if (!a || !a.name) return;
+        const key = this.normalizeKegiatanName(a.name);
+        if (!grouped.has(key)) {
+          grouped.set(key, { name: String(a.name).trim(), category: a.category || 'Umum', scores: [] });
+        }
+        const entry = grouped.get(key);
+        if (String(a.name).trim().length > entry.name.length) {
+          entry.name = String(a.name).trim();
+        }
+        entry.scores.push(parseFloat(a.score) || 0);
+      });
+
+      const dedupedActs = Array.from(grouped.values()).map(g => {
+        const avg = Math.round((g.scores.reduce((acc, v) => acc + v, 0) / g.scores.length) * 10) / 10;
+        return { name: g.name, score: avg, category: g.category };
+      }).sort((a, b) => (b.score - a.score) || a.name.localeCompare(b.name, 'id'));
+
+      const totalLomba = dedupedActs.length;
+      const totalScore = Math.round(dedupedActs.reduce((acc, a) => acc + a.score, 0) * 10) / 10;
+      const avgScore = totalLomba > 0 ? Math.round((totalScore / totalLomba) * 10) / 10 : 0;
+
+      return {
+        ...st,
+        activities: dedupedActs,
+        total_lomba: totalLomba,
+        total_score: totalScore,
+        avg_score: avgScore
+      };
+    }).sort((a, b) =>
+      (b.total_score - a.total_score) ||
+      (b.avg_score - a.avg_score) ||
+      (b.total_lomba - a.total_lomba) ||
+      String(a.unit_name || '').localeCompare(String(b.unit_name || ''), 'id')
+    );
+  },
+
+  normalizeKegiatanName(name) {
+    const clean = String(name || '')
+      .toLowerCase()
+      .replace(/\s*\([^)]*\)\s*/g, ' ')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return clean || String(name || '').trim().toLowerCase();
+  },
+
+  isPesertaScoreTarget(sc) {
+    if (!sc) return false;
+    if (sc.participant_id) return true;
+    const rawType = String(sc.target_type || '').trim().toLowerCase();
+    return ['peserta', 'individu', 'perorangan'].includes(rawType);
+  },
+
+  buildKegiatanFilterOptions(scoresList, eventsList) {
+    const branchCounts = new Map();
+    const branchMeta = new Map();
+
+    (scoresList || []).forEach(sc => {
+      const name = String(sc.branch_name || sc.event_title || 'Kegiatan Lainnya').trim();
+      if (!name) return;
+      const key = this.normalizeKegiatanName(name);
+      branchCounts.set(key, (branchCounts.get(key) || 0) + 1);
+      const existing = branchMeta.get(key);
+      if (!existing) {
+        branchMeta.set(key, {
+          name,
+          category: sc.category_type || sc.event_category || 'Umum'
+        });
+      } else if (name.length > existing.name.length) {
+        // Prefer nama yang paling lengkap, misal "Pertolongan Pertama (PP)" daripada "Pertolongan Pertama"
+        existing.name = name;
+      }
+    });
+
+    const options = [];
+    Array.from(branchMeta.entries())
+      .sort((a, b) => a[1].name.localeCompare(b[1].name, 'id'))
+      .forEach(([key, meta]) => {
+        options.push({
+          value: `branch_norm::${key}`,
+          label: `${meta.name} [${meta.category}] (${branchCounts.get(key)} entri)`
+        });
+      });
+
+    // Tambahkan agenda master jika memiliki nilai dengan event_id terkait (meski mencakup beberapa sub-cabang) atau belum ada nilainya
+    const seenNormKeys = new Set(branchMeta.keys());
+    const extraEvents = (eventsList || []).filter(ev => {
+      const t = String(ev.title || '').trim();
+      if (!t) return false;
+      const countByEventId = (scoresList || []).filter(sc => String(sc.event_id) === String(ev.id)).length;
+      const normTitle = this.normalizeKegiatanName(t);
+      const sameKeyCount = branchCounts.get(normTitle) || 0;
+      return !seenNormKeys.has(normTitle) || countByEventId > sameKeyCount;
+    });
+
+    if (extraEvents.length) {
+      extraEvents.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'id'));
+      extraEvents.forEach(ev => {
+        const countByEventId = (scoresList || []).filter(sc => String(sc.event_id) === String(ev.id)).length;
+        options.push({
+          value: `event::${ev.id}`,
+          label: `${ev.title} [Agenda ${ev.category || 'Umum'}] (${countByEventId} entri)`
+        });
+      });
+    }
+
+    return options;
+  },
+
+  matchesKegiatanFilter(sc, filterValue) {
+    if (!filterValue) return true;
+    if (filterValue.startsWith('branch_norm::')) {
+      const targetKey = filterValue.slice('branch_norm::'.length);
+      const scName = String(sc.branch_name || sc.event_title || 'Kegiatan Lainnya').trim();
+      return this.normalizeKegiatanName(scName) === targetKey;
+    }
+    if (filterValue.startsWith('branch::')) {
+      const targetBranch = filterValue.slice('branch::'.length).toLowerCase();
+      const scBranch = String(sc.branch_name || sc.event_title || 'Kegiatan Lainnya').trim().toLowerCase();
+      return scBranch === targetBranch;
+    }
+    if (filterValue.startsWith('event::')) {
+      const targetEventId = filterValue.slice('event::'.length);
+      return String(sc.event_id) === String(targetEventId);
+    }
+    return String(sc.event_id) === String(filterValue) || String(sc.branch_name || '').toLowerCase() === String(filterValue).toLowerCase();
+  },
+
+  loadRiwayatScoresFilterOptions() {
+    const select = document.getElementById('riwayatFilterEventSelect');
+    if (!select) return;
+
+    const currentVal = select.value;
+    const options = this.buildKegiatanFilterOptions(this.cachedScores || [], this.cachedEvents || []);
+    select.innerHTML = '<option value="">-- Semua Kegiatan / Cabang (' + (this.cachedScores || []).length + ') --</option>' +
+      options.map(o => `<option value="${Utils.escapeHtml(o.value)}">${Utils.escapeHtml(o.label)}</option>`).join('');
+
+    if (currentVal && options.some(o => o.value === currentVal)) {
+      select.value = currentVal;
+    }
+  },
+
+  resetRiwayatScoresFilter() {
+    const ev = document.getElementById('riwayatFilterEventSelect');
+    const lv = document.getElementById('riwayatFilterLevelSelect');
+    const st = document.getElementById('riwayatFilterStatusSelect');
+    const q = document.getElementById('riwayatSearchInput');
+    if (ev) ev.value = '';
+    if (lv) lv.value = '';
+    if (st) st.value = '';
+    if (q) q.value = '';
+    this.filterRiwayatScores();
+  },
+
+  filterRiwayatScores() {
+    const scoresContainer = document.getElementById('scoresLogTableContainer');
+    const summaryContainer = document.getElementById('riwayatScoresSummary');
+    if (!scoresContainer) return;
+
+    const allScores = this.cachedScores || [];
+    const selectedKegiatan = document.getElementById('riwayatFilterEventSelect')?.value || '';
+    const selectedLevel = document.getElementById('riwayatFilterLevelSelect')?.value || '';
+    const selectedStatus = document.getElementById('riwayatFilterStatusSelect')?.value || '';
+    const searchQuery = (document.getElementById('riwayatSearchInput')?.value || '').trim().toLowerCase();
+
+    const filtered = allScores.filter(sc => {
+      if (selectedKegiatan && !this.matchesKegiatanFilter(sc, selectedKegiatan)) return false;
+      if (selectedLevel) {
+        const scLevel = String(sc.pmr_level || '').toLowerCase();
+        if (scLevel !== selectedLevel.toLowerCase()) return false;
+      }
+      if (selectedStatus) {
+        const isVal = sc.status === 'validated' || sc.status === 'final';
+        if (selectedStatus === 'validated' && !isVal) return false;
+        if (selectedStatus === 'draft' && isVal) return false;
+      }
+      if (searchQuery) {
+        const hay = [
+          sc.branch_name, sc.event_title, sc.unit_name, sc.participant_name,
+          sc.participant_code, sc.judge_name, sc.notes, sc.category_type, sc.pmr_level
+        ].filter(Boolean).join(' ').toLowerCase();
+        if (!hay.includes(searchQuery)) return false;
+      }
+      return true;
+    });
+
+    const validatedCount = filtered.filter(sc => sc.status === 'validated' || sc.status === 'final').length;
+    const draftCount = filtered.length - validatedCount;
+    const avgScore = filtered.length
+      ? (filtered.reduce((acc, sc) => acc + (parseFloat(sc.score_val) || 0), 0) / filtered.length).toFixed(1)
+      : '-';
+
+    if (summaryContainer) {
+      summaryContainer.innerHTML = `
+        <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 0.55rem 0.85rem; font-size: 0.8rem; color: #166534;">
+          <div>
+            Menampilkan <strong>${filtered.length}</strong> dari <strong>${allScores.length}</strong> riwayat entry nilai
           </div>
-        `;
+          <div style="display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center;">
+            <span><i class="fa-solid fa-lock" style="color: #15803d;"></i> Terkunci: <strong>${validatedCount}</strong></span>
+            <span><i class="fa-solid fa-clock" style="color: #b45309;"></i> Draft: <strong>${draftCount}</strong></span>
+            <span><i class="fa-solid fa-chart-line" style="color: #0284c7;"></i> Rata-rata: <strong>${avgScore}</strong></span>
+          </div>
+        </div>
+      `;
+    }
 
-        const mobileScores = `
-          <div class="scores-mobile-cards">
-            ${scores.map(sc => {
-              const targetLabel = sc.participant_name ? `${Utils.escapeHtml(sc.participant_name)} (${Utils.escapeHtml(sc.unit_name)})` : Utils.escapeHtml(sc.unit_name);
+    if (!allScores.length) {
+      scoresContainer.innerHTML = `
+        <div style="text-align: center; padding: 2rem 1rem; color: #64748b; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px;">
+          <i class="fa-solid fa-clipboard-list" style="font-size: 2rem; color: #cbd5e1; margin-bottom: 0.5rem; display: block;"></i>
+          <strong>Belum ada riwayat entry nilai.</strong>
+          <div style="font-size: 0.82rem; margin-top: 0.25rem;">Klik tombol <em>Input Nilai Baru</em> untuk mulai memasukkan nilai juri.</div>
+        </div>
+      `;
+      return;
+    }
+
+    if (!filtered.length) {
+      scoresContainer.innerHTML = `
+        <div style="text-align: center; padding: 2rem 1rem; color: #64748b; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px;">
+          <i class="fa-solid fa-filter-circle-xmark" style="font-size: 2rem; color: #cbd5e1; margin-bottom: 0.5rem; display: block;"></i>
+          <strong>Tidak ada riwayat nilai yang cocok dengan filter ini.</strong>
+          <div style="margin-top: 0.65rem;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="App.resetRiwayatScoresFilter()">
+              <i class="fa-solid fa-rotate-left"></i> Reset Filter
+            </button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const isKab = this.currentUser && this.currentUser.role === 'kabupaten';
+
+    const desktopScores = `
+      <div class="scores-desktop-table table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width: 44px; text-align: center;">No</th>
+              <th>Kegiatan & Penilai</th>
+              <th>Sasaran (Peserta / Unit)</th>
+              <th>Nilai & Rincian</th>
+              <th style="text-align: center; width: 115px;">Status</th>
+              <th style="text-align: center; width: 175px;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filtered.map((sc, idx) => {
+              const isPeserta = !!sc.participant_id || sc.target_type === 'peserta';
+              const targetBadge = isPeserta
+                ? '<span style="font-size: 0.68rem; background: #f0f9ff; color: #0369a1; border: 1px solid #bae6fd; padding: 1px 6px; border-radius: 4px; font-weight: 700;"><i class="fa-solid fa-user"></i> Peserta</span>'
+                : '<span style="font-size: 0.68rem; background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; padding: 1px 6px; border-radius: 4px; font-weight: 700;"><i class="fa-solid fa-school-flag"></i> Kontingen</span>';
+
+              const targetHtml = sc.participant_name
+                ? `<strong>${Utils.escapeHtml(sc.participant_name)}</strong>${sc.participant_code ? ` <small style="color:#64748b;">(${Utils.escapeHtml(sc.participant_code)})</small>` : ''}<div style="font-size: 0.76rem; color: #475569; margin-top: 2px;">${Utils.escapeHtml(sc.unit_name || '-')}</div>`
+                : `<strong>${Utils.escapeHtml(sc.unit_name || '-')}</strong>`;
+
               const isValidated = sc.status === 'validated' || sc.status === 'final';
               const hasAspects = sc.aspect_details && sc.aspect_details.length > 0;
-              const scoreValuesHtml = hasAspects
-                ? sc.aspect_details.map(a => `<span style="font-size: 0.72rem; background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; padding: 2px 5px; border-radius: 4px; display: inline-block; margin-top: 2px; font-weight: 700;">${Utils.escapeHtml(a.aspect_name)}: ${a.score_val}P</span>`).join(' ')
+              const aspectHtml = hasAspects
+                ? `<div style="margin-top: 4px; display: flex; flex-wrap: wrap; gap: 3px;">${sc.aspect_details.map(a => `<span style="font-size: 0.7rem; background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; padding: 1px 5px; border-radius: 4px; font-weight: 700;">${Utils.escapeHtml(a.aspect_name)}: ${a.score_val}${a.max_score ? '/' + a.max_score : ''}</span>`).join('')}</div>`
+                : `<div style="font-size: 0.7rem; color: #94a3b8; margin-top: 2px;">Nilai total langsung</div>`;
+
+              const notesHtml = sc.notes
+                ? `<div style="font-size: 0.72rem; color: #475569; margin-top: 3px; font-style: italic;"><i class="fa-regular fa-note-sticky" style="color:#94a3b8;"></i> ${Utils.escapeHtml(sc.notes)}</div>`
                 : '';
 
+              const branchTitle = sc.branch_name || sc.event_title || 'Kegiatan';
+              const showEventSubtitle = sc.event_title && sc.event_title.trim().toLowerCase() !== branchTitle.trim().toLowerCase();
+              const timeStr = this.formatScoreTimestamp(sc.created_at);
+
               const statusBadge = isValidated
-                ? '<span class="badge" style="background: #dcfce7; color: #15803d; border: 1px solid #86efac; font-size: 0.7rem; padding: 2px 6px; font-weight: 700;"><i class="fa-solid fa-lock"></i> Terkunci</span>'
-                : '<span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-size: 0.7rem; padding: 2px 6px; font-weight: 700;"><i class="fa-solid fa-clock"></i> Draft</span>';
+                ? '<span class="badge" style="background: #dcfce7; color: #15803d; border: 1px solid #86efac; font-size: 0.72rem; padding: 3px 8px; font-weight: 700; white-space: nowrap;"><i class="fa-solid fa-lock"></i> Terkunci</span>'
+                : '<span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-size: 0.72rem; padding: 3px 8px; font-weight: 700; white-space: nowrap;"><i class="fa-solid fa-clock"></i> Draft</span>';
 
               const actionButtons = isKab ? (
                 isValidated
-                  ? `<div style="display: flex; gap: 0.35rem; align-items: center; margin-top: 0.35rem;">
-                       <button class="btn btn-outline btn-xs" style="padding: 4px 8px; font-size: 0.75rem; font-weight: 700; color: #dc2626; border-color: #fca5a5; background: #fff5f5; border-radius: 6px;" onclick="App.handleUnlockScore(${sc.id})"><i class="fa-solid fa-lock-open"></i> Buka Kunci</button>
-                       <button class="btn btn-warning btn-xs" style="padding: 4px 8px; font-size: 0.75rem; font-weight: 700; color: #78350f; background: #fef3c7; border: 1px solid #fde68a; border-radius: 6px;" onclick="App.openEditScoreModal(${sc.id})"><i class="fa-solid fa-pen-to-square"></i> Edit</button>
+                  ? `<div style="display: flex; gap: 0.3rem; justify-content: center; align-items: center; flex-wrap: nowrap;">
+                       <button type="button" class="btn btn-outline btn-xs" style="white-space: nowrap; padding: 4px 7px; font-weight: 700; font-size: 0.72rem; border-radius: 6px; color: #dc2626; border-color: #fca5a5; background: #fff5f5;" onclick="App.handleUnlockScore(${sc.id})" title="Buka Kunci Nilai"><i class="fa-solid fa-lock-open"></i> Buka</button>
+                       <button type="button" class="btn btn-warning btn-xs" style="white-space: nowrap; padding: 4px 7px; font-weight: 700; font-size: 0.72rem; border-radius: 6px; color: #78350f; background: #fef3c7; border: 1px solid #fde68a;" onclick="App.openEditScoreModal(${sc.id})" title="Edit Nilai"><i class="fa-solid fa-pen-to-square"></i></button>
+                       <button type="button" class="btn btn-danger btn-xs" style="white-space: nowrap; padding: 4px 7px; font-weight: 700; font-size: 0.72rem; border-radius: 6px; background: #dc2626; border-color: #dc2626; color: white;" onclick="App.handleDeleteScore(${sc.id})" title="Hapus Nilai"><i class="fa-solid fa-trash"></i></button>
                      </div>`
-                  : `<div style="display: flex; gap: 0.35rem; align-items: center; margin-top: 0.35rem;">
-                       <button class="btn btn-success btn-xs" style="padding: 4px 10px; font-size: 0.75rem; font-weight: 800; background: #16a34a; border-color: #16a34a; color: white; border-radius: 6px; box-shadow: 0 2px 6px rgba(22,163,74,0.25);" onclick="App.handleValidateScore(${sc.id})"><i class="fa-solid fa-circle-check"></i> Validasi Nilai</button>
-                       <button class="btn btn-warning btn-xs" style="padding: 4px 8px; font-size: 0.75rem; font-weight: 700; color: #78350f; background: #fef3c7; border: 1px solid #fde68a; border-radius: 6px;" onclick="App.openEditScoreModal(${sc.id})"><i class="fa-solid fa-pen-to-square"></i> Edit</button>
-                       <button class="btn btn-danger btn-xs" style="padding: 4px 8px; font-size: 0.75rem; border-radius: 6px;" onclick="App.handleDeleteScore(${sc.id})"><i class="fa-solid fa-trash"></i></button>
+                  : `<div style="display: flex; gap: 0.3rem; justify-content: center; align-items: center; flex-wrap: nowrap;">
+                       <button type="button" class="btn btn-success btn-xs" style="white-space: nowrap; padding: 4px 8px; font-weight: 800; font-size: 0.72rem; border-radius: 6px; background: #16a34a; border-color: #16a34a; color: #ffffff;" onclick="App.handleValidateScore(${sc.id})" title="Validasi & Kunci Nilai"><i class="fa-solid fa-circle-check"></i> Validasi</button>
+                       <button type="button" class="btn btn-warning btn-xs" style="white-space: nowrap; padding: 4px 7px; font-weight: 700; font-size: 0.72rem; border-radius: 6px; color: #78350f; background: #fef3c7; border: 1px solid #fde68a;" onclick="App.openEditScoreModal(${sc.id})" title="Edit Nilai"><i class="fa-solid fa-pen-to-square"></i></button>
+                       <button type="button" class="btn btn-danger btn-xs" style="white-space: nowrap; padding: 4px 7px; font-weight: 700; font-size: 0.72rem; border-radius: 6px; background: #dc2626; border-color: #dc2626; color: white;" onclick="App.handleDeleteScore(${sc.id})" title="Hapus Nilai"><i class="fa-solid fa-trash"></i></button>
                      </div>`
               ) : (
-                isValidated ? '<span style="font-size: 0.72rem; color: #15803d; font-weight: 700; background: #dcfce7; padding: 2px 6px; border-radius: 10px;"><i class="fa-solid fa-lock"></i> Terkunci</span>' : `
-                  <div style="display: flex; gap: 0.35rem; align-items: center; margin-top: 0.35rem;">
-                    <button class="btn btn-warning btn-xs" style="padding: 4px 8px; font-size: 0.75rem; font-weight: 700; color: #78350f; background: #fef3c7; border: 1px solid #fde68a; border-radius: 6px;" onclick="App.openEditScoreModal(${sc.id})"><i class="fa-solid fa-pen-to-square"></i> Edit</button>
-                    <button class="btn btn-danger btn-xs" style="padding: 4px 8px; font-size: 0.75rem; border-radius: 6px;" onclick="App.handleDeleteScore(${sc.id})"><i class="fa-solid fa-trash"></i></button>
-                  </div>
-                `
+                isValidated
+                  ? `<span style="font-size: 0.72rem; color: #15803d; font-weight: 700;"><i class="fa-solid fa-lock"></i> Terkunci</span>`
+                  : `<div style="display: flex; gap: 0.3rem; justify-content: center; flex-wrap: nowrap;">
+                       <button type="button" class="btn btn-warning btn-xs" style="white-space: nowrap; padding: 4px 7px; font-weight: 700; font-size: 0.72rem; border-radius: 6px; color: #78350f; background: #fef3c7; border: 1px solid #fde68a;" onclick="App.openEditScoreModal(${sc.id})" title="Edit Draft Nilai"><i class="fa-solid fa-pen-to-square"></i> Edit</button>
+                       <button type="button" class="btn btn-danger btn-xs" style="white-space: nowrap; padding: 4px 7px; font-weight: 700; font-size: 0.72rem; border-radius: 6px; background: #dc2626; border-color: #dc2626; color: white;" onclick="App.handleDeleteScore(${sc.id})" title="Hapus Nilai Draft"><i class="fa-solid fa-trash"></i></button>
+                     </div>`
               );
 
               return `
-                <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem; margin-bottom: 0.6rem; box-shadow: 0 1px 3px rgba(0,0,0,0.03); width: 100%; box-sizing: border-box;">
-                  <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.3rem;">
-                    <div>
-                      <strong style="font-size: 0.92rem; color: #0f172a;">${Utils.escapeHtml(sc.branch_name)}</strong>
-                      ${sc.judge_name ? `<small style="display: block; color: #64748b; font-size: 0.72rem;">Penilai: ${Utils.escapeHtml(sc.judge_name)}</small>` : ''}
+                <tr>
+                  <td style="text-align: center; color: #64748b; font-size: 0.8rem;">${idx + 1}</td>
+                  <td>
+                    <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
+                      <strong>${Utils.escapeHtml(branchTitle)}</strong>
+                      ${this.formatScoreCategoryBadge(sc.category_type || sc.event_category)}
                     </div>
-                    <div style="display: flex; gap: 4px; align-items: center;">
-                      <span class="status-badge ${sc.grade === 'Emas' ? 'badge-pending' : 'badge-unit'}" style="font-size: 0.75rem;">${sc.grade}</span>
-                      ${statusBadge}
+                    ${showEventSubtitle ? `<div style="font-size: 0.72rem; color: #64748b; margin-top: 2px;">Agenda: ${Utils.escapeHtml(sc.event_title)}</div>` : ''}
+                    <div style="font-size: 0.73rem; color: #64748b; margin-top: 3px;">
+                      <i class="fa-solid fa-user-pen" style="color: #94a3b8;"></i> ${Utils.escapeHtml(sc.judge_name || sc.evaluator_username || 'Juri')}
+                      ${timeStr ? ` &bull; <i class="fa-regular fa-clock" style="color: #94a3b8;"></i> ${Utils.escapeHtml(timeStr)}` : ''}
                     </div>
-                  </div>
-                  <div style="font-size: 0.78rem; color: #475569; margin-bottom: 0.3rem;">
-                    Sasaran: <strong>${targetLabel}</strong> | PMR: ${Utils.getLevelBadgeHtml(sc.pmr_level)}
-                  </div>
-                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem;">
-                    <span style="font-size: 0.85rem; font-weight: 800; color: var(--primary);">Skor Total: ${sc.score_val} Poin</span>
-                    <div>${actionButtons}</div>
-                  </div>
-                  ${hasAspects ? `
-                    <div style="margin-top: 0.3rem; border-top: 1px dashed #e2e8f0; padding-top: 0.3rem;">
-                      <div style="font-size: 0.75rem; color: #15803d;"><strong>Perolehan Score:</strong> ${scoreValuesHtml}</div>
+                  </td>
+                  <td>
+                    <div style="margin-bottom: 3px; display: flex; gap: 4px; align-items: center; flex-wrap: wrap;">
+                      ${targetBadge}
+                      ${Utils.getLevelBadgeHtml(sc.pmr_level)}
                     </div>
-                  ` : ''}
-                </div>
+                    ${targetHtml}
+                  </td>
+                  <td style="max-width: 260px;">
+                    <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+                      <strong style="font-size: 1.05rem; color: var(--primary);">${sc.score_val}</strong>
+                      ${this.formatScoreGradeBadge(sc.grade)}
+                    </div>
+                    ${aspectHtml}
+                    ${notesHtml}
+                  </td>
+                  <td style="text-align: center; white-space: nowrap;">${statusBadge}</td>
+                  <td style="text-align: center; white-space: nowrap;">${actionButtons}</td>
+                </tr>
               `;
             }).join('')}
-          </div>
-        `;
+          </tbody>
+        </table>
+      </div>
+    `;
 
-        scoresContainer.innerHTML = desktopScores + mobileScores;
-      }
-    } catch (err) {
-      console.error('Error loading standings/scores:', err);
-    }
+    const mobileScores = `
+      <div class="scores-mobile-cards">
+        ${filtered.map((sc, idx) => {
+          const isPeserta = !!sc.participant_id || sc.target_type === 'peserta';
+          const targetLabel = sc.participant_name ? `${Utils.escapeHtml(sc.participant_name)} (${Utils.escapeHtml(sc.unit_name || '-')})` : Utils.escapeHtml(sc.unit_name || '-');
+          const isValidated = sc.status === 'validated' || sc.status === 'final';
+          const hasAspects = sc.aspect_details && sc.aspect_details.length > 0;
+          const scoreValuesHtml = hasAspects
+            ? sc.aspect_details.map(a => `<span style="font-size: 0.72rem; background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; padding: 2px 5px; border-radius: 4px; display: inline-block; margin-top: 2px; font-weight: 700;">${Utils.escapeHtml(a.aspect_name)}: ${a.score_val}${a.max_score ? '/' + a.max_score : ''}</span>`).join(' ')
+            : '';
+          const branchTitle = sc.branch_name || sc.event_title || 'Kegiatan';
+          const timeStr = this.formatScoreTimestamp(sc.created_at);
+
+          const statusBadge = isValidated
+            ? '<span class="badge" style="background: #dcfce7; color: #15803d; border: 1px solid #86efac; font-size: 0.7rem; padding: 2px 6px; font-weight: 700;"><i class="fa-solid fa-lock"></i> Terkunci</span>'
+            : '<span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-size: 0.7rem; padding: 2px 6px; font-weight: 700;"><i class="fa-solid fa-clock"></i> Draft</span>';
+
+          const actionButtons = isKab ? (
+            isValidated
+              ? `<div style="display: flex; gap: 0.35rem; align-items: center; margin-top: 0.35rem;">
+                   <button type="button" class="btn btn-outline btn-xs" style="padding: 4px 8px; font-size: 0.75rem; font-weight: 700; color: #dc2626; border-color: #fca5a5; background: #fff5f5; border-radius: 6px;" onclick="App.handleUnlockScore(${sc.id})"><i class="fa-solid fa-lock-open"></i> Buka</button>
+                   <button type="button" class="btn btn-warning btn-xs" style="padding: 4px 8px; font-size: 0.75rem; font-weight: 700; color: #78350f; background: #fef3c7; border: 1px solid #fde68a; border-radius: 6px;" onclick="App.openEditScoreModal(${sc.id})"><i class="fa-solid fa-pen-to-square"></i> Edit</button>
+                   <button type="button" class="btn btn-danger btn-xs" style="padding: 4px 8px; font-size: 0.75rem; border-radius: 6px;" onclick="App.handleDeleteScore(${sc.id})"><i class="fa-solid fa-trash"></i></button>
+                 </div>`
+              : `<div style="display: flex; gap: 0.35rem; align-items: center; margin-top: 0.35rem;">
+                   <button type="button" class="btn btn-success btn-xs" style="padding: 4px 10px; font-size: 0.75rem; font-weight: 800; background: #16a34a; border-color: #16a34a; color: white; border-radius: 6px;" onclick="App.handleValidateScore(${sc.id})"><i class="fa-solid fa-circle-check"></i> Validasi</button>
+                   <button type="button" class="btn btn-warning btn-xs" style="padding: 4px 8px; font-size: 0.75rem; font-weight: 700; color: #78350f; background: #fef3c7; border: 1px solid #fde68a; border-radius: 6px;" onclick="App.openEditScoreModal(${sc.id})"><i class="fa-solid fa-pen-to-square"></i> Edit</button>
+                   <button type="button" class="btn btn-danger btn-xs" style="padding: 4px 8px; font-size: 0.75rem; border-radius: 6px;" onclick="App.handleDeleteScore(${sc.id})"><i class="fa-solid fa-trash"></i></button>
+                 </div>`
+          ) : (
+            isValidated ? '<span style="font-size: 0.72rem; color: #15803d; font-weight: 700; background: #dcfce7; padding: 2px 6px; border-radius: 10px;"><i class="fa-solid fa-lock"></i> Terkunci</span>' : `
+              <div style="display: flex; gap: 0.35rem; align-items: center; margin-top: 0.35rem;">
+                <button type="button" class="btn btn-warning btn-xs" style="padding: 4px 8px; font-size: 0.75rem; font-weight: 700; color: #78350f; background: #fef3c7; border: 1px solid #fde68a; border-radius: 6px;" onclick="App.openEditScoreModal(${sc.id})"><i class="fa-solid fa-pen-to-square"></i> Edit</button>
+                <button type="button" class="btn btn-danger btn-xs" style="padding: 4px 8px; font-size: 0.75rem; border-radius: 6px;" onclick="App.handleDeleteScore(${sc.id})"><i class="fa-solid fa-trash"></i></button>
+              </div>
+            `
+          );
+
+          return `
+            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem; margin-bottom: 0.6rem; box-shadow: 0 1px 3px rgba(0,0,0,0.03); width: 100%; box-sizing: border-box;">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.3rem;">
+                <div>
+                  <span style="font-size: 0.72rem; color: #94a3b8; font-weight: 700;">#${idx + 1}</span>
+                  <strong style="font-size: 0.92rem; color: #0f172a;">${Utils.escapeHtml(branchTitle)}</strong>
+                  ${this.formatScoreCategoryBadge(sc.category_type || sc.event_category)}
+                  <small style="display: block; color: #64748b; font-size: 0.72rem; margin-top: 2px;">
+                    Penilai: ${Utils.escapeHtml(sc.judge_name || sc.evaluator_username || 'Juri')}${timeStr ? ` &bull; ${Utils.escapeHtml(timeStr)}` : ''}
+                  </small>
+                </div>
+                <div style="display: flex; gap: 4px; align-items: center;">
+                  ${this.formatScoreGradeBadge(sc.grade)}
+                  ${statusBadge}
+                </div>
+              </div>
+              <div style="font-size: 0.78rem; color: #475569; margin-bottom: 0.35rem;">
+                ${isPeserta ? 'Peserta' : 'Kontingen'}: <strong>${targetLabel}</strong> &bull; ${Utils.getLevelBadgeHtml(sc.pmr_level)}
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.35rem;">
+                <span style="font-size: 0.92rem; font-weight: 800; color: var(--primary);">Skor: ${sc.score_val} Poin</span>
+                <div>${actionButtons}</div>
+              </div>
+              ${hasAspects ? `
+                <div style="margin-top: 0.35rem; border-top: 1px dashed #e2e8f0; padding-top: 0.35rem;">
+                  <div style="font-size: 0.75rem; color: #15803d;"><strong>Rincian Aspek:</strong> ${scoreValuesHtml}</div>
+                </div>
+              ` : ''}
+              ${sc.notes ? `<div style="margin-top: 0.3rem; font-size: 0.73rem; color: #64748b; font-style: italic;"><i class="fa-regular fa-note-sticky"></i> ${Utils.escapeHtml(sc.notes)}</div>` : ''}
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+
+    scoresContainer.innerHTML = desktopScores + mobileScores;
   },
 
   async loadRekapScoresFilterOptions() {
@@ -9909,53 +10400,111 @@ const App = {
       }
 
       const currentVal = eventSelect.value;
+      const options = this.buildKegiatanFilterOptions(this.cachedScores || [], this.cachedEvents || []);
       eventSelect.innerHTML = '<option value="">-- Semua Kegiatan / Cabang --</option>' +
-        (this.cachedEvents || []).map(e => `<option value="${e.id}">${Utils.escapeHtml(e.title)} (${Utils.escapeHtml(e.category)} - ${e.pmr_level})</option>`).join('');
+        options.map(o => `<option value="${Utils.escapeHtml(o.value)}">${Utils.escapeHtml(o.label)}</option>`).join('');
 
-      if (currentVal) eventSelect.value = currentVal;
+      if (currentVal && options.some(o => o.value === currentVal)) eventSelect.value = currentVal;
     } catch (e) {
       console.error('Error loading rekap filter options:', e);
     }
   },
 
+  resetRekapScoresFilter() {
+    const ev = document.getElementById('rekapFilterEventSelect');
+    const tt = document.getElementById('rekapFilterTargetTypeSelect');
+    const lv = document.getElementById('rekapFilterLevelSelect');
+    const q = document.getElementById('rekapSearchInput');
+    if (ev) ev.value = '';
+    if (tt) tt.value = '';
+    if (lv) lv.value = '';
+    if (q) q.value = '';
+    this.filterRekapScores();
+  },
+
   filterRekapScores() {
     const eventSelect = document.getElementById('rekapFilterEventSelect');
     const targetTypeSelect = document.getElementById('rekapFilterTargetTypeSelect');
+    const levelSelect = document.getElementById('rekapFilterLevelSelect');
+    const searchInput = document.getElementById('rekapSearchInput');
+    const summaryContainer = document.getElementById('rekapScoresSummary');
     const container = document.getElementById('rekapEventScoresTableContainer');
 
     if (!container) return;
 
-    if (!this.cachedScores || !this.cachedScores.length) {
+    const allScores = this.cachedScores || [];
+    if (!allScores.length) {
+      if (summaryContainer) summaryContainer.innerHTML = '';
       container.innerHTML = '<p style="color: var(--text-muted); font-style: italic; padding: 1rem 0; text-align: center;">Belum ada data penilaian kegiatan yang tersimpan.</p>';
       return;
     }
 
     const selectedEventId = eventSelect ? eventSelect.value : '';
     const selectedTargetType = targetTypeSelect ? targetTypeSelect.value : '';
+    const selectedLevel = levelSelect ? levelSelect.value : '';
+    const searchQuery = searchInput ? searchInput.value.trim().toLowerCase() : '';
 
-    let filtered = [...this.cachedScores];
+    let filtered = [...allScores];
 
     if (selectedEventId) {
-      filtered = filtered.filter(s => String(s.event_id) === String(selectedEventId) || s.branch_name === selectedEventId);
+      filtered = filtered.filter(s => this.matchesKegiatanFilter(s, selectedEventId));
     }
 
     if (selectedTargetType) {
       filtered = filtered.filter(s => {
-        const type = s.target_type || (s.participant_id ? 'peserta' : 'kontingen');
-        return type === selectedTargetType;
+        const normalizedType = this.isPesertaScoreTarget(s) ? 'peserta' : 'kontingen';
+        return normalizedType === selectedTargetType;
+      });
+    }
+
+    if (selectedLevel) {
+      filtered = filtered.filter(s => String(s.pmr_level || '').toLowerCase() === selectedLevel.toLowerCase());
+    }
+
+    if (searchQuery) {
+      filtered = filtered.filter(s => {
+        const hay = [s.branch_name, s.event_title, s.unit_name, s.participant_name, s.participant_code, s.judge_name, s.pmr_level]
+          .filter(Boolean).join(' ').toLowerCase();
+        return hay.includes(searchQuery);
       });
     }
 
     // Sort by score_val descending to get leaderboard rank
     filtered.sort((a, b) => parseFloat(b.score_val) - parseFloat(a.score_val));
 
+    const pesertaCount = filtered.filter(s => this.isPesertaScoreTarget(s)).length;
+    const kontingenCount = filtered.length - pesertaCount;
+    const avgScore = filtered.length
+      ? (filtered.reduce((acc, s) => acc + (parseFloat(s.score_val) || 0), 0) / filtered.length).toFixed(1)
+      : '-';
+
+    if (summaryContainer) {
+      summaryContainer.innerHTML = `
+        <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px; padding: 0.55rem 0.85rem; font-size: 0.8rem; color: #0369a1;">
+          <div>
+            Menampilkan <strong>${filtered.length}</strong> dari <strong>${allScores.length}</strong> data rekap nilai
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center;">
+            <span><i class="fa-solid fa-school-flag" style="color: #c2410c;"></i> Kontingen: <strong>${kontingenCount}</strong></span>
+            <span><i class="fa-solid fa-user-graduate" style="color: #0284c7;"></i> Peserta: <strong>${pesertaCount}</strong></span>
+            <span><i class="fa-solid fa-chart-line" style="color: #059669;"></i> Rata-rata: <strong>${avgScore}</strong></span>
+          </div>
+        </div>
+      `;
+    }
+
     if (!filtered.length) {
-      container.innerHTML = '<p style="color: var(--text-muted); font-style: italic; padding: 1rem 0; text-align: center;">Tidak ada data penilaian yang cocok dengan kriteria filter ini.</p>';
+      container.innerHTML = `
+        <div style="text-align: center; padding: 1.5rem 1rem; color: #64748b; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px;">
+          <p style="margin: 0 0 0.5rem 0;">Tidak ada data penilaian yang cocok dengan kriteria filter ini.</p>
+          <button type="button" class="btn btn-outline btn-sm" onclick="App.resetRekapScoresFilter()"><i class="fa-solid fa-rotate-left"></i> Reset Filter</button>
+        </div>
+      `;
       return;
     }
 
     const desktopHtml = `
-      <div class="table-responsive">
+      <div class="rekap-scores-desktop-table table-responsive">
         <table class="data-table">
           <thead>
             <tr>
@@ -9971,16 +10520,16 @@ const App = {
           </thead>
           <tbody>
             ${filtered.map((sc, idx) => {
-      const targetLabel = sc.participant_name ? `${Utils.escapeHtml(sc.participant_name)} (${Utils.escapeHtml(sc.unit_name)})` : Utils.escapeHtml(sc.unit_name);
-      const isKontingen = sc.target_type === 'kontingen' || (!sc.participant_id && sc.unit_name);
+      const targetLabel = sc.participant_name ? `${Utils.escapeHtml(sc.participant_name)} (${Utils.escapeHtml(sc.unit_name || '-')})` : Utils.escapeHtml(sc.unit_name || '-');
+      const isKontingen = !this.isPesertaScoreTarget(sc);
       const targetTypeBadge = isKontingen
         ? '<span class="badge" style="background: #fff7ed; color: #c2410c; border: 1px solid #ffedd5; font-size: 0.75rem;"><i class="fa-solid fa-school-flag"></i> Kontingen</span>'
         : '<span class="badge" style="background: #f0f9ff; color: #0369a1; border: 1px solid #e0f2fe; font-size: 0.75rem;"><i class="fa-solid fa-user-graduate"></i> Peserta</span>';
 
       const hasAspects = sc.aspect_details && sc.aspect_details.length > 0;
       const aspectScoresHtml = hasAspects
-        ? sc.aspect_details.map(a => `<span style="font-size: 0.75rem; background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; padding: 2px 6px; border-radius: 4px; display: inline-block; margin: 1px; font-weight: 700;">${Utils.escapeHtml(a.aspect_name)}: ${a.score_val} Poin</span>`).join(' ')
-        : `<span style="font-size: 0.75rem; color: #475569;">${sc.score_val} Poin</span>`;
+        ? sc.aspect_details.map(a => `<span style="font-size: 0.75rem; background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; padding: 2px 6px; border-radius: 4px; display: inline-block; margin: 1px; font-weight: 700;">${Utils.escapeHtml(a.aspect_name)}: ${a.score_val}${a.max_score ? '/' + a.max_score : ''}</span>`).join(' ')
+        : `<span style="font-size: 0.72rem; color: #94a3b8;">Nilai total langsung</span>`;
 
       const rankBadge = idx === 0 ? '<strong style="color: #d97706; font-size: 1.1rem;"><i class="fa-solid fa-trophy" style="color:#d97706;"></i> #1</strong>'
         : idx === 1 ? '<strong style="color: #64748b; font-size: 1.05rem;"><i class="fa-solid fa-medal" style="color:#64748b;"></i> #2</strong>'
@@ -9996,7 +10545,7 @@ const App = {
                   <td style="text-align: center;">${Utils.getLevelBadgeHtml(sc.pmr_level)}</td>
                   <td style="max-width: 260px;">${aspectScoresHtml}</td>
                   <td style="text-align: center;"><strong style="font-size: 1.05rem; color: var(--primary);">${sc.score_val}</strong></td>
-                  <td style="text-align: center;"><span class="status-badge ${sc.grade === 'Emas' ? 'badge-pending' : 'badge-unit'}">${sc.grade}</span></td>
+                  <td style="text-align: center;">${this.formatScoreGradeBadge(sc.grade)}</td>
                 </tr>
               `;
     }).join('')}
@@ -10008,15 +10557,15 @@ const App = {
     const mobileHtml = `
       <div class="rekap-scores-mobile-cards">
         ${filtered.map((sc, idx) => {
-      const targetLabel = sc.participant_name ? `${Utils.escapeHtml(sc.participant_name)} (${Utils.escapeHtml(sc.unit_name)})` : Utils.escapeHtml(sc.unit_name);
-      const isKontingen = sc.target_type === 'kontingen' || (!sc.participant_id && sc.unit_name);
+      const targetLabel = sc.participant_name ? `${Utils.escapeHtml(sc.participant_name)} (${Utils.escapeHtml(sc.unit_name || '-')})` : Utils.escapeHtml(sc.unit_name || '-');
+      const isKontingen = !this.isPesertaScoreTarget(sc);
       const targetTypeBadge = isKontingen
         ? '<span class="badge" style="background: #fff7ed; color: #c2410c; border: 1px solid #ffedd5; font-size: 0.72rem;"><i class="fa-solid fa-school-flag"></i> Kontingen</span>'
         : '<span class="badge" style="background: #f0f9ff; color: #0369a1; border: 1px solid #e0f2fe; font-size: 0.72rem;"><i class="fa-solid fa-user-graduate"></i> Peserta</span>';
 
       const hasAspects = sc.aspect_details && sc.aspect_details.length > 0;
       const aspectScoresHtml = hasAspects
-        ? sc.aspect_details.map(a => `<span style="font-size: 0.72rem; background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; padding: 2px 5px; border-radius: 4px; display: inline-block; margin-top: 2px; font-weight: 700;">${Utils.escapeHtml(a.aspect_name)}: ${a.score_val}P</span>`).join(' ')
+        ? sc.aspect_details.map(a => `<span style="font-size: 0.72rem; background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; padding: 2px 5px; border-radius: 4px; display: inline-block; margin-top: 2px; font-weight: 700;">${Utils.escapeHtml(a.aspect_name)}: ${a.score_val}${a.max_score ? '/' + a.max_score : ''}</span>`).join(' ')
         : '';
 
       return `
@@ -10024,12 +10573,12 @@ const App = {
               <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.4rem; margin-bottom: 0.3rem;">
                 <div>
                   <strong style="color: #d97706; font-size: 0.9rem;">Rank #${idx + 1}</strong>
-                  <strong style="font-size: 0.92rem; color: #0f172a; display: block;">${Utils.escapeHtml(sc.branch_name || 'Kegiatan')}</strong>
+                  <strong style="font-size: 0.92rem; color: #0f172a; display: block;">${Utils.escapeHtml(sc.branch_name || sc.event_title || 'Kegiatan')}</strong>
                 </div>
-                <span class="status-badge ${sc.grade === 'Emas' ? 'badge-pending' : 'badge-unit'}" style="font-size: 0.75rem;">${sc.grade}</span>
+                ${this.formatScoreGradeBadge(sc.grade)}
               </div>
               <div style="font-size: 0.78rem; color: #475569; margin-bottom: 0.3rem;">
-                Sasaran: <strong>${targetLabel}</strong> ${targetTypeBadge}
+                Sasaran: <strong>${targetLabel}</strong> ${targetTypeBadge} &bull; ${Utils.getLevelBadgeHtml(sc.pmr_level)}
               </div>
               <div style="font-size: 0.85rem; font-weight: 800; color: var(--primary); margin-bottom: 0.3rem;">
                 Skor Total: ${sc.score_val} Poin
@@ -10053,7 +10602,7 @@ const App = {
       const [events, units, scores] = await Promise.all([
         API.getEvents(),
         API.getUnits(),
-        API.getScores()
+        API.getScores({ all: 'true' })
       ]);
 
       if (!units || !units.length) {
@@ -16556,7 +17105,7 @@ const App = {
 
   async openEditScoreModal(scoreId) {
     try {
-      const scores = await API.getScores();
+      const scores = await API.getScores({ all: 'true' });
       const score = (scores || []).find(s => Number(s.id) === Number(scoreId));
       if (!score) {
         Utils.showToast('Data penilaian tidak ditemukan.', 'error');
@@ -17279,7 +17828,7 @@ const App = {
   async exportStandingsXLS() {
     try {
       const rawStandings = await API.getStandings();
-      const standings = (rawStandings || []).filter(s => Utils.isPmrUnit({ level_category: s.level_category, name: s.unit_name || s.name }));
+      const standings = this.deduplicateStandings((rawStandings || []).filter(s => Utils.isPmrUnit({ level_category: s.level_category, name: s.unit_name || s.name })));
       const rows = (Array.isArray(standings) ? standings : []).map((s, idx) => ({
         'Peringkat': idx + 1,
         'Nama Unit Kontingen': s.unit_name || '-',

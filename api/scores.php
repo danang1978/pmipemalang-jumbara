@@ -131,6 +131,7 @@ if ($method === 'GET' && $action === 'lookup_target') {
 // --------------------------------------------------------------------------
 // 4. GET: Klasemen Juara Umum PMR (Hanya Kontingen Unit Sekolah: Mula, Madya, Wira)
 // Catatan: KSR, TSR, PMI Kab / Markas BUKAN kontingen peserta lomba Jumbara.
+// Setiap kegiatan per unit digabungkan (deduplikasi) agar tidak pernah tampil ganda.
 // --------------------------------------------------------------------------
 if ($method === 'GET' && $action === 'standings') {
     $level = trim($_GET['level'] ?? $_GET['category'] ?? '');
@@ -150,48 +151,152 @@ if ($method === 'GET' && $action === 'standings') {
 
     $whereSql = 'WHERE ' . implode(' AND ', $where);
 
-    $sql = "
-        SELECT 
-            un.id AS unit_id,
-            un.name AS unit_name,
-            un.level_category,
-            SUM(CASE WHEN s.grade = 'Emas' THEN 1 ELSE 0 END) AS emas,
-            SUM(CASE WHEN s.grade = 'Perak' THEN 1 ELSE 0 END) AS perak,
-            SUM(CASE WHEN s.grade = 'Perunggu' THEN 1 ELSE 0 END) AS perunggu,
-            COUNT(s.id) AS total_lomba,
-            COALESCE(ROUND(AVG(s.score_val), 1), 0) AS avg_score,
-            COALESCE(ROUND(SUM(s.score_val), 1), 0) AS total_score,
-            COALESCE(GROUP_CONCAT(CONCAT(COALESCE(s.branch_name, e.title, 'Kegiatan'), '::', s.score_val, '::', COALESCE(s.category_type, 'Umum')) ORDER BY s.score_val DESC SEPARATOR '||'), '') AS raw_activities
+    // 1. Ambil daftar unit kontingen PMR yang memenuhi syarat
+    $stmtUnits = $pdo->prepare("
+        SELECT un.id AS unit_id, un.name AS unit_name, un.level_category
         FROM units un
-        LEFT JOIN scores s ON (un.id = s.unit_id OR (s.unit_id IS NULL AND s.participant_id IN (SELECT id FROM participants WHERE unit_id = un.id)))
-        LEFT JOIN events e ON s.event_id = e.id
         $whereSql
-        GROUP BY un.id, un.name, un.level_category
-        ORDER BY total_score DESC, avg_score DESC, total_lomba DESC, un.name ASC
-    ";
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute($params);
-    $standings = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        ORDER BY un.name ASC
+    ");
+    $stmtUnits->execute($params);
+    $units = $stmtUnits->fetchAll(PDO::FETCH_ASSOC);
 
-    foreach ($standings as &$st) {
+    if (empty($units)) {
+        jsonResponse([]);
+    }
+
+    $unitIds = array_map(fn($u) => (int)$u['unit_id'], $units);
+    $placeholders = implode(',', array_fill(0, count($unitIds), '?'));
+
+    // 2. Ambil seluruh skor milik unit-unit tersebut (baik langsung via unit_id maupun via participant_id)
+    $scores = runWithScoresSchemaRetry($pdo, function() use ($pdo, $placeholders, $unitIds) {
+        $stmtScores = $pdo->prepare("
+            SELECT
+                s.id,
+                COALESCE(s.unit_id, p.unit_id) AS resolved_unit_id,
+                COALESCE(NULLIF(TRIM(s.branch_name), ''), NULLIF(TRIM(e.title), ''), 'Kegiatan') AS raw_name,
+                COALESCE(NULLIF(TRIM(s.category_type), ''), NULLIF(TRIM(e.category), ''), 'Umum') AS category,
+                s.score_val,
+                s.grade,
+                s.status
+            FROM scores s
+            LEFT JOIN participants p ON s.participant_id = p.id
+            LEFT JOIN events e ON s.event_id = e.id
+            WHERE COALESCE(s.unit_id, p.unit_id) IN ($placeholders)
+            ORDER BY s.id DESC
+        ");
+        $stmtScores->execute($unitIds);
+        return $stmtScores->fetchAll(PDO::FETCH_ASSOC);
+    });
+
+    // Helper normalisasi nama kegiatan agar variasi seperti "Pertolongan Pertama" & "Pertolongan Pertama (PP)"
+    // atau "Ayo Siaga Bencana" & "Ayo Siaga Bencana (ASB)" dikenali sebagai 1 kegiatan yang sama
+    $normalizeActivityKey = function(string $name): string {
+        $clean = mb_strtolower(trim($name), 'UTF-8');
+        $clean = preg_replace('/\s*\([^)]*\)\s*/u', ' ', $clean);
+        $clean = preg_replace('/[^a-z0-9\s]/u', ' ', $clean);
+        $clean = preg_replace('/\s+/u', ' ', trim($clean));
+        return $clean !== '' ? $clean : mb_strtolower(trim($name), 'UTF-8');
+    };
+
+    // 3. Kelompokkan skor per unit -> per kegiatan (canonical key)
+    $unitActivitiesMap = [];
+    foreach ($scores as $sc) {
+        $uid = (int)$sc['resolved_unit_id'];
+        $rawName = trim((string)$sc['raw_name']);
+        $key = $normalizeActivityKey($rawName);
+        $isValidated = in_array(strtolower((string)($sc['status'] ?? '')), ['validated', 'final'], true);
+
+        if (!isset($unitActivitiesMap[$uid][$key])) {
+            $unitActivitiesMap[$uid][$key] = [
+                'validated' => [],
+                'draft' => []
+            ];
+        }
+        $bucket = $isValidated ? 'validated' : 'draft';
+        $unitActivitiesMap[$uid][$key][$bucket][] = [
+            'name' => $rawName,
+            'score' => (float)$sc['score_val'],
+            'category' => (string)$sc['category'],
+            'grade' => (string)($sc['grade'] ?? '')
+        ];
+    }
+
+    // 4. Hitung ulang statistik klasemen dari daftar kegiatan yang sudah unik per unit
+    $standings = [];
+    foreach ($units as $u) {
+        $uid = (int)$u['unit_id'];
         $acts = [];
-        if (!empty($st['raw_activities'])) {
-            $items = explode('||', $st['raw_activities']);
-            foreach ($items as $item) {
-                $parts = explode('::', $item);
-                if (count($parts) >= 2) {
-                    $acts[] = [
-                        'name' => $parts[0],
-                        'score' => (float)$parts[1],
-                        'category' => $parts[2] ?? 'Umum'
-                    ];
+        $emas = 0;
+        $perak = 0;
+        $perunggu = 0;
+        $totalScore = 0.0;
+
+        if (!empty($unitActivitiesMap[$uid])) {
+            foreach ($unitActivitiesMap[$uid] as $buckets) {
+                // Prioritaskan nilai yang sudah divalidasi/terkunci; gunakan draft hanya jika belum ada nilai tervalidasi
+                $chosen = !empty($buckets['validated']) ? $buckets['validated'] : $buckets['draft'];
+                if (empty($chosen)) continue;
+
+                // Jika ada beberapa entri tervalidasi untuk kegiatan yang sama (multi-juri / multi-peserta), ambil rata-ratanya
+                $sum = 0.0;
+                $bestName = $chosen[0]['name'];
+                $bestCategory = $chosen[0]['category'];
+                foreach ($chosen as $item) {
+                    $sum += $item['score'];
+                    if (mb_strlen($item['name'], 'UTF-8') > mb_strlen($bestName, 'UTF-8')) {
+                        $bestName = $item['name'];
+                    }
                 }
+                $aggScore = round($sum / count($chosen), 1);
+
+                // Tentukan predikat dari skor agregat (atau pertahankan grade jika hanya 1 entri & valid)
+                $grade = count($chosen) === 1 && $chosen[0]['grade'] !== ''
+                    ? $chosen[0]['grade']
+                    : ($aggScore >= 90.0 ? 'Emas' : ($aggScore >= 80.0 ? 'Perak' : ($aggScore >= 70.0 ? 'Perunggu' : 'Peserta')));
+
+                if ($grade === 'Emas') $emas++;
+                elseif ($grade === 'Perak') $perak++;
+                elseif ($grade === 'Perunggu') $perunggu++;
+
+                $totalScore += $aggScore;
+                $acts[] = [
+                    'name' => $bestName,
+                    'score' => $aggScore,
+                    'category' => $bestCategory
+                ];
             }
         }
-        $st['activities'] = $acts;
-        unset($st['raw_activities']);
+
+        usort($acts, function($a, $b) {
+            if ($b['score'] <=> $a['score']) return $b['score'] <=> $a['score'];
+            return strcmp($a['name'], $b['name']);
+        });
+
+        $totalLomba = count($acts);
+        $totalScoreRounded = round($totalScore, 1);
+        $avgScore = $totalLomba > 0 ? round($totalScore / $totalLomba, 1) : 0;
+
+        $standings[] = [
+            'unit_id' => $uid,
+            'unit_name' => $u['unit_name'],
+            'level_category' => $u['level_category'],
+            'emas' => $emas,
+            'perak' => $perak,
+            'perunggu' => $perunggu,
+            'total_lomba' => $totalLomba,
+            'avg_score' => $avgScore,
+            'total_score' => $totalScoreRounded,
+            'activities' => $acts
+        ];
     }
-    unset($st);
+
+    usort($standings, function($a, $b) {
+        return ($b['total_score'] <=> $a['total_score'])
+            ?: ($b['avg_score'] <=> $a['avg_score'])
+            ?: ($b['total_lomba'] <=> $a['total_lomba'])
+            ?: strcmp($a['unit_name'], $b['unit_name']);
+    });
 
     jsonResponse($standings);
 }
@@ -283,36 +388,60 @@ if ($method === 'POST' && $action === 'delete') {
 // --------------------------------------------------------------------------
 if ($method === 'GET') {
     $unitId = (int)($_GET['unit_id'] ?? 0);
-    $category = $_GET['category'] ?? '';
-    $all = isset($_GET['all']) && $_GET['all'] === 'true';
-    $limit = $all ? 1000 : max(1, min(200, (int)($_GET['limit'] ?? 100)));
+    $eventId = (int)($_GET['event_id'] ?? 0);
+    $branchName = trim($_GET['branch_name'] ?? '');
+    $category = trim($_GET['category'] ?? '');
+    $status = trim($_GET['status'] ?? '');
+    $all = isset($_GET['all']) && ($_GET['all'] === 'true' || $_GET['all'] === '1');
+    $limit = max(1, min(1000, (int)($_GET['limit'] ?? 500)));
     $page = max(1, (int)($_GET['page'] ?? 1));
     $offset = ($page - 1) * $limit;
 
     $where = [];
     $params = [];
     if ($unitId) {
-        $where[] = "s.unit_id = ?";
+        $where[] = "(s.unit_id = ? OR p.unit_id = ?)";
+        $params[] = $unitId;
         $params[] = $unitId;
     }
-    if ($category) {
+    if ($eventId) {
+        $where[] = "s.event_id = ?";
+        $params[] = $eventId;
+    }
+    if ($branchName !== '') {
+        $where[] = "s.branch_name = ?";
+        $params[] = $branchName;
+    }
+    if ($category !== '') {
         $where[] = "s.category_type = ?";
         $params[] = $category;
     }
+    if ($status !== '') {
+        if ($status === 'validated' || $status === 'final') {
+            $where[] = "s.status IN ('validated', 'final')";
+        } else {
+            $where[] = "(s.status IS NULL OR s.status = '' OR s.status = ?)";
+            $params[] = $status;
+        }
+    }
 
     $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
-    $scores = runWithScoresSchemaRetry($pdo, function() use ($pdo, $whereSql, $params, $limit, $offset) {
+    $limitSql = $all ? '' : "LIMIT $limit OFFSET $offset";
+    $scores = runWithScoresSchemaRetry($pdo, function() use ($pdo, $whereSql, $params, $limitSql) {
         $stmt = $pdo->prepare("
-            SELECT s.*, un.name AS unit_name, p.full_name AS participant_name, p.code AS participant_code,
-                   e.title AS event_title, u_eval.username AS evaluator_username
+            SELECT s.*, COALESCE(un.name, un_p.name, '-') AS unit_name,
+                   p.full_name AS participant_name, p.code AS participant_code,
+                   e.title AS event_title, e.category AS event_category,
+                   u_eval.username AS evaluator_username
             FROM scores s 
-            JOIN units un ON s.unit_id = un.id 
+            LEFT JOIN units un ON s.unit_id = un.id 
             LEFT JOIN participants p ON s.participant_id = p.id 
+            LEFT JOIN units un_p ON p.unit_id = un_p.id
             LEFT JOIN events e ON s.event_id = e.id
             LEFT JOIN users u_eval ON s.evaluator_user_id = u_eval.id
             $whereSql 
             ORDER BY s.id DESC
-            LIMIT $limit OFFSET $offset
+            $limitSql
         ");
         $stmt->execute($params);
         return $stmt->fetchAll();

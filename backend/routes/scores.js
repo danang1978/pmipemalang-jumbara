@@ -96,11 +96,12 @@ router.get('/', authenticateToken, async (req, res) => {
   try {
     const pool = getPool();
     let query = `
-      SELECT s.*, un.name as unit_name, p.full_name as participant_name, p.code as participant_code,
-             e.title as event_title
+      SELECT s.*, COALESCE(un.name, un_p.name, '-') as unit_name, p.full_name as participant_name, p.code as participant_code,
+             e.title as event_title, e.category as event_category
       FROM scores s
-      JOIN units un ON s.unit_id = un.id
+      LEFT JOIN units un ON s.unit_id = un.id
       LEFT JOIN participants p ON s.participant_id = p.id
+      LEFT JOIN units un_p ON p.unit_id = un_p.id
       LEFT JOIN events e ON s.event_id = e.id
       WHERE 1=1
     `;

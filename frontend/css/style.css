@@ -3829,6 +3829,7 @@ html, body {
 .master-p-desktop-table,
 .standings-desktop-table,
 .scores-desktop-table,
+.rekap-scores-desktop-table,
 .aspects-overview-desktop-table,
 .jadwal-desktop-table {
   display: block;
@@ -3841,6 +3842,7 @@ html, body {
 .master-p-mobile-cards,
 .standings-mobile-cards,
 .scores-mobile-cards,
+.rekap-scores-mobile-cards,
 .aspects-overview-mobile-cards,
 .jadwal-mobile-cards {
   display: none;
@@ -3854,6 +3856,7 @@ html, body {
   .master-p-desktop-table,
   .standings-desktop-table,
   .scores-desktop-table,
+  .rekap-scores-desktop-table,
   .aspects-overview-desktop-table,
   .jadwal-desktop-table {
     display: none !important;
@@ -3865,6 +3868,7 @@ html, body {
   .master-p-mobile-cards,
   .standings-mobile-cards,
   .scores-mobile-cards,
+  .rekap-scores-mobile-cards,
   .aspects-overview-mobile-cards,
   .jadwal-mobile-cards {
     display: block !important;
